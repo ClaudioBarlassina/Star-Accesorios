@@ -27,6 +27,11 @@ const useStore = create(
       loadingPedido: false,
       errorPedido: null,
 
+      // Sube cada vez que el stock del servidor cambia (tras una venta).
+      // Home y Products guardan su propia copia del catalogo, asi que necesitan
+      // esta senal para volver a pedirla en vez de mostrar datos viejos.
+      productosVersion: 0,
+
       setUser: (user) => set({ user }),
 
       logout: async () => {
@@ -104,6 +109,43 @@ const useStore = create(
           ),
         })),
 
+      // El carrito guarda una foto del stock del momento en que se agrego.
+      // Cuando se recarga el catalogo, se refresca ese limite y se ajusta la
+      // cantidad: si el stock bajo, el carrito no sigue prominendo por unidad.
+      sincronizarStock: (productos) =>
+        set((state) => {
+          if (!Array.isArray(productos) || productos.length === 0) return state
+
+          let cambio = false
+          const Carrito = state.Carrito.map((item) => {
+            const producto = productos.find((p) => p._id === item._id)
+            if (!producto) return item
+
+            let limite = stockEfectivo(producto)
+            if (item.variante && Array.isArray(producto.variantes)) {
+              const vObj = producto.variantes.find((v) => v.nombre === item.variante)
+              if (vObj) limite = Number(vObj.stock) || 0
+            }
+
+            const cantidad =
+              limite == null ? item.cantidad : Math.min(item.cantidad, limite)
+
+            if (cantidad === item.cantidad && limite === item.limiteStock) return item
+
+            cambio = true
+            return {
+              ...item,
+              limiteStock: limite,
+              cantidad,
+              stock: producto.stock,
+              variantes: producto.variantes,
+            }
+          })
+
+          // las lineas que quedaron en 0 unidades (sin stock) salen del carrito
+          return cambio ? { Carrito: Carrito.filter((i) => i.cantidad > 0) } : state
+        }),
+
       addPedidos: async (pedido) => {
         if (!pedido.productos || pedido.productos.length === 0) return false;
 
@@ -116,6 +158,8 @@ const useStore = create(
             Pedidos: [...state.Pedidos, data],
             Carrito: [],
             loadingPedido: false,
+            // el stock del servidor cambio: avisar para que se recargue
+            productosVersion: state.productosVersion + 1,
           }));
 
           return true;

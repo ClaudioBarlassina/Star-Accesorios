@@ -35,96 +35,140 @@ export const crearPedidoService = async (data) => {
     cantidadesPorLinea.set(key, previa + Number(item.cantidad || 0));
   }
 
-  // validar stock antes de descontar (por variante o por producto según corresponda)
-  for (const [key, cantidadTotal] of cantidadesPorLinea) {
-    const [productoId, variante] = key.split("__");
-    const producto = await Product.findById(productoId);
+  // Descontar y guardar el pedido es una sola operacion con proteccion.
+  // Antes se validaba y en una segunda vuelta se descontaba: entre una y
+  // otra, otra venta podia consumir el mismo stock y el primero terminaba
+  // descontando de mas. Ahora cada descuento lleva su guarda $gte en el
+  // mismo update, y si algo falla se devuelve todo lo ya descontado.
+  const descontados = [];
 
-    const tieneVariantes = Array.isArray(producto?.variantes) && producto?.variantes.length > 0;
-    const varianteObj = tieneVariantes
-      ? (producto.variantes || []).find((v) => v.nombre === variante)
-      : null;
+  const errorStock = (mensaje) => {
+    const error = new Error(mensaje);
+    error.code = "STOCK_INSUFICIENTE";
+    return error;
+  };
 
-    // stock disponible: la de la variante; si la línea no tiene variante pero el
-    // producto sí, se usa el total (salvaguarda del flujo de la tarjeta)
-    let disponible;
-    if (variante && varianteObj) {
-      disponible = Number(varianteObj.stock) || 0;
-    } else if (tieneVariantes) {
-      disponible = producto.stock != null ? Number(producto.stock) : null;
+  const revertir = async () => {
+    for (const d of descontados) {
+      if (d.variante) {
+        await Product.updateOne(
+          { _id: d.productoId, "variantes.nombre": d.variante },
+          { $inc: { "variantes.$.stock": d.cantidad, stock: d.cantidad } }
+        );
+      } else {
+        await Product.updateOne(
+          { _id: d.productoId },
+          { $inc: { stock: d.cantidad } }
+        );
+      }
+    }
+    if (descontados.length > 0) {
+      console.log(`↩️ Stock restituido en ${descontados.length} linea(s)`);
+    }
+  };
+
+  try {
+    for (const [key, cantidadTotal] of cantidadesPorLinea) {
+      if (cantidadTotal <= 0) continue;
+
+      const [productoId, variante] = key.split("__");
+      const producto = await Product.findById(productoId);
+
+      if (!producto) {
+        const error = new Error(`Producto "${productoId}" no encontrado`);
+        error.code = "PRODUCTO_NO_ENCONTRADO";
+        throw error;
+      }
+
+      const tieneVariantes =
+        Array.isArray(producto.variantes) && producto.variantes.length > 0;
+      const varianteObj = tieneVariantes
+        ? producto.variantes.find((v) => v.nombre === variante)
+        : null;
+
+      // un producto con variantes tiene que llegar con el talle elegido
+      if (tieneVariantes && !varianteObj) {
+        const error = new Error(
+          `Falta elegir el talle de "${producto.nombre}". Volve a agregarlo al carrito.`
+        );
+        error.code = "VARIANTE_REQUERIDA";
+        throw error;
+      }
+
+      const nombre = varianteObj
+        ? `${producto.nombre} (${variante})`
+        : producto.nombre;
+
+      let res;
+      if (varianteObj) {
+        // la guarda $gte y el $inc viajan en el mismo update: si no hay stock,
+        // no coincide con el filtro y no se toca nada
+        res = await Product.updateOne(
+          {
+            _id: productoId,
+            "variantes.nombre": variante,
+            "variantes.$.stock": { $gte: cantidadTotal },
+          },
+          // un solo update descuenta la variante y su total (stock === suma de variantes)
+          { $inc: { "variantes.$.stock": -cantidadTotal, stock: -cantidadTotal } }
+        );
+      } else {
+        res = await Product.updateOne(
+          { _id: productoId, stock: { $gte: cantidadTotal } },
+          { $inc: { stock: -cantidadTotal } }
+        );
+      }
+
+      const affected = res.matchedCount ?? res.n;
+      if (affected !== 1) {
+        // solo en el camino de error se relee, para decir cuanto queda
+        const actual = await Product.findById(productoId).lean();
+        const disponible = varianteObj
+          ? (actual?.variantes || []).find((v) => v.nombre === variante)?.stock
+          : actual?.stock;
+        throw errorStock(
+          `Stock insuficiente para "${nombre}" (disponible: ${disponible ?? 0}, pedido: ${cantidadTotal})`
+        );
+      }
+
+      descontados.push({
+        productoId,
+        variante: varianteObj ? variante : null,
+        cantidad: cantidadTotal,
+      });
+    }
+
+    const nuevoPedido = new Pedido({
+      userId: data.userId || null,
+      ...data,                 // 👈 trae cliente, entrega, pago, etc.
+      productos: productosLimpios, // 👈 evitás guardar basura
+      total,                  // 👈 recalculado
+      estado: esPresencial ? "entregado" : "pendiente",
+      origen: esPresencial ? "presencial" : (data.origen || "online"),
+      fecha: new Date(),
+    });
+
+    const pedidoGuardado = await nuevoPedido.save();
+    console.log("✅ Pedido guardado");
+
+    // emails fuera del camino de stock: si fallan, la venta ya quedo guardada
+    if (!esPresencial) {
+      try {
+        await enviarPedidoEmails(pedidoGuardado);
+        console.log("📩 Emails enviados");
+      } catch (emailError) {
+        console.error("⚠️ Error enviando emails (la venta ya se guardó):", emailError.message);
+      }
     } else {
-      disponible = producto?.stock != null ? Number(producto.stock) : null;
+      console.log("🛒 Venta presencial — emails omitidos");
     }
 
-    const nombre = varianteObj
-      ? `${producto.nombre} (${variante})`
-      : producto?.nombre;
-
-    if (disponible != null && disponible < cantidadTotal) {
-      const error = new Error(
-        `Stock insuficiente para "${nombre}" (disponible: ${disponible}, pedido: ${cantidadTotal})`
-      );
-      error.code = "STOCK_INSUFICIENTE";
-      throw error;
-    }
+    return pedidoGuardado;
+  } catch (error) {
+    // no queda stock descontado a medias: se devuelve todo lo ya tocado
+    await revertir();
+    throw error;
   }
-
-  // descontar stock por variante (o general si la línea no la tiene)
-  for (const [key, cantidadTotal] of cantidadesPorLinea) {
-    const [productoId, variante] = key.split("__");
-    const producto = await Product.findById(productoId);
-    const tieneVariantes = Array.isArray(producto?.variantes) && producto?.variantes.length > 0;
-    const varianteObj = tieneVariantes
-      ? (producto.variantes || []).find((v) => v.nombre === variante)
-      : null;
-
-    if (variante && varianteObj) {
-      await Product.updateOne(
-        { _id: productoId, "variantes.nombre": variante },
-        { $inc: { "variantes.$.stock": -cantidadTotal } }
-      );
-      // mantener el stock general del producto sincronizado (suma de variantes)
-      await Product.updateOne(
-        { _id: productoId, variantes: { $exists: true } },
-        { $inc: { stock: -cantidadTotal } }
-      );
-    } else {
-      await Product.updateOne(
-        { _id: productoId, stock: { $exists: true, $ne: null } },
-        { $inc: { stock: -cantidadTotal } }
-      );
-    }
-  }
-
-  const nuevoPedido = new Pedido({
-    userId: data.userId || null,
-    ...data,                 // 👈 trae cliente, entrega, pago, etc.
-    productos: productosLimpios, // 👈 evitás guardar basura
-    total,                  // 👈 recalculado
-    estado: esPresencial ? "entregado" : "pendiente",
-    origen: esPresencial ? "presencial" : (data.origen || "online"),
-    fecha: new Date(),
-  });
-
- // ✅ guardar
-  const pedidoGuardado =
-  await nuevoPedido.save();
-
-  console.log("✅ Pedido guardado");
-
-  // ✅ enviar emails (solo pedidos online) — sin romper la venta si falla
-  if (!esPresencial) {
-    try {
-      await enviarPedidoEmails(pedidoGuardado);
-      console.log("📩 Emails enviados");
-    } catch (emailError) {
-      console.error("⚠️ Error enviando emails (la venta ya se guardó):", emailError.message);
-    }
-  } else {
-    console.log("🛒 Venta presencial — emails omitidos");
-  }
-
-  return pedidoGuardado;
 };
 
 

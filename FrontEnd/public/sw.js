@@ -1,4 +1,4 @@
-const CACHE_NAME = 'star-accesorios-v2';
+const CACHE_NAME = 'star-accesorios-v3';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -32,6 +32,12 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+
+  // El catalogo y el stock NUNCA se sirven desde la cache.
+  // Este handler es cache-first: sin esto, /api/products queda congelado
+  // con el stock de la primera visita y no se ve ningun cambio.
+  const url = new URL(event.request.url);
+  if (url.pathname.startsWith('/api/')) return;
 
   if (event.request.mode === 'navigate') {
     event.respondWith(

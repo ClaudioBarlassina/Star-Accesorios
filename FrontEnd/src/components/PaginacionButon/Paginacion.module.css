@@ -2,7 +2,11 @@
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
-  margin-left: 10px;
+  align-items: center;
+  justify-content: center;
+  max-width: 1200px;
+  margin: var(--space-lg) auto var(--space-2xl);
+  padding: 0 var(--space-md);
 }
 
 .buttons {
@@ -28,8 +32,21 @@
   background: var(--gold-bg);
 }
 
-.buttons:global(.active) {
+.buttons.active {
   background: var(--gold);
   color: white;
   border-color: var(--gold);
+}
+
+.gap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 38px;
+  color: var(--text-muted);
+  font-family: var(--ui);
+  font-size: 14px;
+  font-weight: 600;
+  user-select: none;
 }

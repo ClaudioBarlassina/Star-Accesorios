@@ -3,8 +3,11 @@
   padding: var(--space-lg);
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
-  width: auto;
-  max-width: 1410px;
+  /* 1200px + margin auto = misma caja que .grid (Grid.module.css),
+     por eso los bordes del filtro alinean con los de los productos */
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
   box-shadow: var(--shadow-sm);
 }
 

@@ -4,6 +4,7 @@ import useStore, { getCarritoId } from '../../store/useStore'
 
 export default function Checkout({ productos = [], onConfirm, onSubmit }) {
   const error = useStore(state => state.errorPedido)
+  const loadingPedido = useStore(state => state.loadingPedido)
   const [delivery, setDelivery] = useState('')
   const [errors, setErrors] = useState({})
   const [payment, setPayment] = useState('')
@@ -46,6 +47,10 @@ export default function Checkout({ productos = [], onConfirm, onSubmit }) {
 
   const hasStockIssue = sinStock.length > 0 || exceedStock.length > 0
 
+  // mientras se esta guardando el pedido el boton queda bloqueado:
+  // sin esto, un doble clic manda dos pedidos
+  const bloqueado = hasStockIssue || loadingPedido
+
   const validate = () => {
     const newErrors = {}
 
@@ -82,6 +87,7 @@ export default function Checkout({ productos = [], onConfirm, onSubmit }) {
   }
 
   const handleSubmit = async () => {
+    if (loadingPedido) return
     if (!validate()) return
 
     const pedido = {
@@ -222,8 +228,12 @@ export default function Checkout({ productos = [], onConfirm, onSubmit }) {
       {errors.sinStock && <p className={styles.error} style={{ fontSize: '14px' }}>🚫 {errors.sinStock}</p>}
       {errors.exceedStock && <p className={styles.error} style={{ fontSize: '14px' }}>⚠️ Stock insuficiente: {errors.exceedStock}</p>}
       {error && <p className={styles.error}>{error}</p>}
-      <button onClick={handleSubmit} className={styles.submit} disabled={hasStockIssue} style={hasStockIssue ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}>
-       {hasStockIssue ? "No se puede proceder — revisá el stock" : "Confirmar Pedido"}
+      <button onClick={handleSubmit} className={styles.submit} disabled={bloqueado} style={bloqueado ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}>
+       {loadingPedido
+         ? 'Procesando…'
+         : hasStockIssue
+           ? "No se puede proceder — revisá el stock"
+           : "Confirmar Pedido"}
       </button>
     </div>
   )

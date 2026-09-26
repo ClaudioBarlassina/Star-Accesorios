@@ -42,7 +42,9 @@ export const getAllProducts = async (query) => {
   const limit = Number(query.limit) || 10;
   const skip = (page - 1) * limit;
 
+  // _id de desempate: algunos documentos viejos pueden no tener createdAt
   const products = await Product.find(filter)
+    .sort({ createdAt: -1, _id: -1 })
     .skip(skip)
     .limit(limit);
 

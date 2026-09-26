@@ -1,5 +1,5 @@
 import { getProducts } from '../api/products.api'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import LayoutShop from '../components/layoudShopLogM/LayoutShop'
 import AuthComponent from '../components/layoudShopLogM/components/AuthModal/AuthComponent'
 import useAuthListener from '../components/layoudShopLogM/hooks/useAuthListener'
@@ -21,6 +21,8 @@ const Products = () => {
   const decr = useStore((s) => s.addDisminuir)
   const remov = useStore((s) => s.addEliminar)
   const addCarrito = useStore((s) => s.addCarrito)
+  const productosVersion = useStore((s) => s.productosVersion)
+  const sincronizarStock = useStore((s) => s.sincronizarStock)
 
   const [cartOpen, setCartOpen] = useState(false)
   const [products, setProducts] = useState([])
@@ -29,7 +31,10 @@ const Products = () => {
   const [pag, setPag] = useState({})
   const [es, setes] = useState(1)
   const [todosMezclados, setTodosMezclados] = useState([])
+  // version del store con la que se cargo esta copia del catalogo
+  const [cargadosEn, setCargadosEn] = useState(null)
   const POR_PAGINA = 10
+  const inicioCatalogo = useRef(null)
   const [valores, setvalores] = useState({
     category: '',
     subcategory: '',
@@ -48,11 +53,15 @@ const Products = () => {
       !valores.category && !valores.subcategory && !onSearch && !btnCateg
 
     if (sinFiltro) {
-      if (todosMezclados.length === 0) {
+      // se vuelve a pedir si no hay nada cargado, o si el store aviso que
+      // el stock del servidor cambio (tras una venta)
+      if (todosMezclados.length === 0 || cargadosEn !== productosVersion) {
         getProducts({ limit: 100000 })
           .then((res) => {
             const prods = res.data.products || res.data
             setTodosMezclados(shuffle([...prods]))
+            setCargadosEn(productosVersion)
+            sincronizarStock(prods)
           })
           .catch((err) => console.error('Error al cargar productos:', err))
       }
@@ -68,10 +77,11 @@ const Products = () => {
           const prods = res.data.products || res.data
           setProducts(prods)
           setPag(res.data)
+          sincronizarStock(prods)
         })
         .catch((err) => console.error('Error al cargar productos:', err))
     }
-  }, [valores, es, onSearch, btnCateg, todosMezclados.length])
+  }, [valores, es, onSearch, btnCateg, todosMezclados.length, productosVersion, sincronizarStock, cargadosEn])
 
   useEffect(() => {
     if (todosMezclados.length) {
@@ -84,7 +94,24 @@ const Products = () => {
     }
   }, [todosMezclados, es])
 
+  useEffect(() => {
+    if (es === 1) return
+    const navbar = document.querySelector('header')
+    const offset = (navbar?.getBoundingClientRect().height ?? 0) + 16
+    const top = inicioCatalogo.current.getBoundingClientRect().top + window.scrollY - offset
+    window.scrollTo({ top, behavior: 'smooth' })
+  }, [es])
+
+  const tieneVariantes = (p) =>
+    Array.isArray(p?.variantes) && p.variantes.length > 0
+
   const handler = (product) => {
+    // con variantes hay que elegir talle: el grid lleva a la ficha,
+    // que es donde ProductDetails ya pide la variante
+    if (tieneVariantes(product)) {
+      navigate(`/product/${product._id}`)
+      return
+    }
     addCarrito(product)
     setCartOpen(true)
   }
@@ -103,21 +130,23 @@ const Products = () => {
         incr={incr}
         decr={decr}
         remov={remov}
-        onSearch={(v) => setOnSearch(v)}
+        onSearch={(v) => {
+          setOnSearch(v)
+          setes(1)
+        }}
         cartOpen={cartOpen}
         setCartOpen={setCartOpen}
         EnlaseFinalizar={handlerFinalizar}
       >
-        <div className="filtros" style={{ marginTop: '100px' }}>
+        <div className="filtros" ref={inicioCatalogo} style={{ marginTop: '100px' }}>
           <h3 className="sectionTitle">Productos</h3>
-
-          <Paginacion totalPaginas={pag.pages} pagina={pag.page} handler={setes}></Paginacion>
 
           <Filtros
             filters={FILTROS_CATEGORIA}
             onChange={(newValores) => {
               setvalores(newValores)
               setBtnCateg(null)
+              setes(1)
             }}
           ></Filtros>
         </div>
@@ -134,12 +163,14 @@ const Products = () => {
               onClick={() => navigate(`/product/${item._id}`)}
               action={
                 <button className="addToCartBtn" onClick={() => handler(item)}>
-                  Agregar al carrito
+                  {tieneVariantes(item) ? 'Elegir talle' : 'Agregar al carrito'}
                 </button>
               }
             ></CardSW>
           ))}
         </GridCuadricula>
+
+        <Paginacion totalPaginas={pag.pages} pagina={pag.page} handler={setes}></Paginacion>
       </LayoutShop>
     </div>
   )

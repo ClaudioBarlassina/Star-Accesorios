@@ -252,12 +252,20 @@ function ProductForm({ product, onSave, onClose }) {
         await createProduct(fd)
       }
       onSave()
-    } catch {
-      onSave({ error: true })
+    } catch (err) {
+      const status = err?.response?.status
+      let mensaje = err?.response?.data?.error
+      if (!mensaje && status === 403) mensaje = "No autorizado: tu email no es admin"
+      if (!mensaje && !err?.response) mensaje = "No se pudo conectar con el servidor"
+      onSave({ error: mensaje || "Error al guardar producto" })
     } finally {
       setSaving(false)
     }
   }
+
+  // con variantes, el stock general es la suma de ellas (products.service.js -> syncStock),
+  // por eso el campo no se edita a mano: se muestra como calculo
+  const stockEsDerivado = Array.isArray(product?.variantes) && product.variantes.length > 0
 
   const subcategorias = getSubcategoriasDe(form.categoria)
 
@@ -281,8 +289,19 @@ function ProductForm({ product, onSave, onClose }) {
               <input style={s.input} name="precio" type="number" step="0.01" min="0" value={form.precio} onChange={handleChange} required />
             </div>
             <div>
-              <div style={s.label}>Stock</div>
-              <input style={s.input} name="stock" type="number" step="1" min="0" value={form.stock} onChange={handleChange} required />
+              <div style={s.label}>Stock{stockEsDerivado ? " (calculado)" : ""}</div>
+              <input
+                style={stockEsDerivado ? { ...s.input, opacity: 0.65, cursor: "not-allowed" } : s.input}
+                name="stock"
+                type="number"
+                step="1"
+                min="0"
+                value={form.stock}
+                onChange={stockEsDerivado ? undefined : handleChange}
+                readOnly={stockEsDerivado}
+                title={stockEsDerivado ? "Se calcula como la suma del stock de las variantes" : ""}
+                required
+              />
             </div>
           </div>
           <div>
@@ -1301,15 +1320,16 @@ export default function AdminDashboard() {
   }
 
   const handleSaveProduct = ({ error } = {}) => {
+    if (error) {
+      // el modal queda abierto para no perder lo que el admin escribio
+      toast("error", error === true ? "Error al guardar producto" : String(error))
+      return
+    }
     setShowForm(false)
     setEditingProduct(null)
-    if (error) {
-      toast("error", "Error al guardar producto")
-    } else {
-      toast("success", "Producto guardado")
-      setRefreshKey((k) => k + 1)
-      if (tab === "resumen") loadResumenProducts()
-    }
+    toast("success", "Producto guardado")
+    setRefreshKey((k) => k + 1)
+    if (tab === "resumen") loadResumenProducts()
   }
 
   return (
@@ -1364,7 +1384,7 @@ export default function AdminDashboard() {
       {showForm && (
         <ProductForm
           product={editingProduct}
-          onSave={() => { setShowForm(false); setRefreshKey((k) => k + 1) }}
+          onSave={handleSaveProduct}
           onClose={() => { setShowForm(false); setEditingProduct(null) }}
         />
       )}

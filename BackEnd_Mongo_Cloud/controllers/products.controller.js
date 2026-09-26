@@ -99,14 +99,24 @@ export const updateProduct = async (req, res) => {
       ? (Array.isArray(rawKeep) ? rawKeep : [rawKeep]).filter(Boolean)
       : [];
 
-    // borrar de Cloudinary las imágenes que se quitaron
+    // borrar de Cloudinary las imágenes que se quitaron.
+    // Se saltean las que no tienen cloudinary_id: sin id no se pueden borrar y
+    // antes eso abortaba todos los edits futuros del producto.
+    // allSettled para que un borrado fallido no impida guardar el producto.
     const toRemove = (product.images || []).filter(
-      (img) => !keepIds.includes(img.cloudinary_id)
+      (img) => img.cloudinary_id && !keepIds.includes(img.cloudinary_id)
     );
 
-    await Promise.all(
+    const borrados = await Promise.allSettled(
       toRemove.map((img) => deleteImage(img.cloudinary_id))
     );
+    const fallidos = borrados.filter((r) => r.status === "rejected");
+    if (fallidos.length > 0) {
+      console.warn(
+        `No se pudieron borrar ${fallidos.length} de ${toRemove.length} imágenes de Cloudinary:`,
+        fallidos.map((f) => f.reason?.message)
+      );
+    }
 
     // subir las imágenes nuevas
     let newImages = [];
@@ -143,7 +153,17 @@ export const updateProduct = async (req, res) => {
     res.json(updatedProduct);
   } catch (error) {
     console.error("❌ Error actualizando producto:", error.message);
-    res.status(404).json({ error: error.message });
+
+    if (error?.name === "ValidationError") {
+      return res.status(400).json({ error: error.message });
+    }
+    if (error?.name === "CastError") {
+      return res.status(400).json({ error: `ID de producto inválido: ${error.value}` });
+    }
+    if (error?.message === "Producto no encontrado") {
+      return res.status(404).json({ error: error.message });
+    }
+    return res.status(500).json({ error: error.message });
   }
 };
 
