@@ -1,79 +1,73 @@
-# Star Accesorios - E-commerce
+# Star Accesorios
 
-Tienda online de accesorios y joyería construida con React + Vite (frontend) y Express + MongoDB (backend).
+**Star Accesorios** es una tienda web de accesorios y joyería pensada para que los clientes puedan ver el catálogo y comprar de forma simple y rápida.
 
-## Stack
+🔗 https://star-accesorios.vercel.app
 
-| Capa | Tecnología |
-|---|---|
-| Frontend | React 19, Vite 8, React Router 7, Zustand 5, Swiper 12 |
-| Backend | Express 5, Mongoose 9, MongoDB Atlas |
-| Autenticación | Firebase (email/password + Google OAuth) |
-| Imágenes | Cloudinary |
-| Emails | Nodemailer (Gmail SMTP) |
+## ¿Qué es?
 
-## Requisitos
+Es una tienda digital donde se muestran los accesorios disponibles, con su foto, nombre, descripción, precio, opciones y stock. Desde la misma página el cliente puede elegir sus productos, armar el carrito, completar sus datos y confirmar el pedido. Además incluye un panel privado de administración para gestionar el catálogo y los pedidos.
 
-- Node.js 18+
-- MongoDB Atlas URI
-- Firebase project
-- Cloudinary account
-- Gmail account (para envío de emails)
+## Así se ven nuestros accesorios
 
-## Instalación
+**Aros · Anillos · Pulseras · Brazaletes · Colgantes · Cadenas · Tobilleras · Cabello · Perfumes · Cuidado Facial**
 
-### Backend
+Organizados en cinco categorías: Acero Quirúrgico, Acero Dorado, Fantasía, Cosméticos y Accesorios.
 
-```bash
-cd BackEnd_Mongo_Cloud
-cp .env.example .env   # completar con tus credenciales
-npm install
-npm run dev            # http://localhost:3002
-```
+## ¿Cómo se ve y qué ofrece?
 
-### Frontend
+### Catálogo de productos
 
-```bash
-cd FrontEnd
-npm install
-npm run dev            # http://localhost:5173
-```
+- Presentación visual de cada producto con imagen, nombre, descripción y precio.
+- Variantes disponibles (color/modelo) con stock independiente por variante.
+- Productos **agotados** señalados con etiqueta: se ven en el catálogo, pero no se pueden añadir al pedido.
+- Catálogo con más de 120 productos, ordenado por categoría y subcategoría.
 
-## Variables de Entorno
+### Búsqueda y filtros
 
-### BackEnd_Mongo_Cloud/.env
+- Buscador para encontrar un producto por nombre o descripción.
+- Filtros por categoría y subcategoría.
+- Carrusel de categorías en la portada para entrar directo a lo que se busca.
+- Paginación para recorrer el catálogo completo.
 
-- `MONGO_URI` — conexión a MongoDB Atlas
-- `DB_NAME` — nombre de la base de datos
-- `COLLECTION` — nombre de la colección de productos
-- `CLOUDINARY_URL` — credenciales de Cloudinary
-- `EMAIL_USER` — email Gmail para enviar notificaciones
-- `EMAIL_PASS` — contraseña de aplicación de Gmail
+### Carrito y pedido
 
-### FrontEnd
+- Carrito con resumen de productos seleccionados, cantidades y total.
+- El carrito respeta el stock disponible de cada producto y variante.
+- Se conserva al navegar o volver a la tienda.
+- Elección de **envío a domicilio** o **retiro en el local**.
+- Formas de pago: **efectivo** o **transferencia bancaria**.
+- Confirmación inmediata del pedido y correo con el detalle de la compra.
 
-La configuración de Firebase se encuentra en `src/components/layoudShopLogM/firebase/firebase.js`.
+### Cuenta y seguimiento
 
-## Rutas
+- Registro e inicio de sesión con email/contraseña o con Google.
+- Sección **Mis pedidos** con el detalle y el estado de cada compra (pendiente, procesando, enviado, entregado o cancelado).
 
-| Ruta | Descripción |
-|---|---|
-| `/` | Home — catálogo con filtros, búsqueda y paginación |
-| `/product/:id` | Detalle de producto |
-| `/order` | Resumen del carrito |
-| `/checkout` | Formulario de compra |
-| `/success` | Confirmación de pedido |
-| `/admin` | Panel de administración |
+### Experiencia de uso
 
-## API
+- Diseño cálido y visual, enfocado en destacar los productos.
+- Adaptado para usar desde celular o computadora.
+- Puede instalarse como app en el dispositivo para acceder más rápido.
 
-| Método | Ruta | Descripción |
-|---|---|---|
-| GET | `/api/products` | Lista productos (filtros: category, subcategory, search, page) |
-| GET | `/api/products/:id` | Producto por ID |
-| POST | `/api/products` | Crear producto (multipart) |
-| PUT | `/api/products/:id` | Actualizar producto |
-| DELETE | `/api/products/:id` | Eliminar producto |
-| POST | `/api/pedidos` | Crear pedido (envía emails) |
-| GET | `/api/pedidos` | Lista pedidos |
-| GET | `/api/pedidos/:id` | Pedido por ID |
+### Gestión del catálogo (uso interno)
+
+Incluye un panel privado de administración, accesible solo para los emails autorizados:
+
+- Alta, edición y baja de productos con fotos, precio, descripción, stock y variantes.
+- Carga masiva de productos con imágenes.
+- Control de stock por producto y por variante; filtro de productos sin stock.
+- Gestión de pedidos y cambio de estado.
+- Resumen de ventas por mes, categoría y producto.
+- Actualización de las imágenes del carrusel de la portada.
+- Administración de las cuentas de clientes registrados.
+- **Ventas presenciales:** registro de ventas en el local, cobro en efectivo o transferencia, cálculo de vuelto y ticket en PDF.
+- Los cambios realizados en el catálogo se reflejan automáticamente en la tienda.
+
+## Estado
+
+Proyecto en producción, preparado para mostrar y gestionar el catálogo de **Star Accesorios** de forma digital. Cuenta con más de 120 productos publicados y ventas web y presenciales integradas en el mismo sistema.
+
+---
+
+© Star Accesorios. Todos los derechos reservados.
