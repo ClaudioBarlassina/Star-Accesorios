@@ -4,6 +4,8 @@
 
 🔗 https://star-accesorios.vercel.app
 
+![Home de Star Accesorios](docs/preview-home.png)
+
 ## ¿Qué es?
 
 Es una tienda digital donde se muestran los accesorios disponibles, con su foto, nombre, descripción, precio, opciones y stock. Desde la misma página el cliente puede elegir sus productos, armar el carrito, completar sus datos y confirmar el pedido. Además incluye un panel privado de administración para gestionar el catálogo y los pedidos.
