@@ -1,10 +1,9 @@
-﻿# Star Accesorios
+# Star Accesorios
 
 **Star Accesorios** es una tienda web de accesorios y joyería pensada para que los clientes puedan ver el catálogo y comprar de forma simple y rápida.
 
 🔗 https://star-accesorios.vercel.app
 
-![Home de Star Accesorios](docs/preview-home.jpg)
 
 ## ¿Qué es?
 
