@@ -1,10 +1,10 @@
-# Star Accesorios
+﻿# Star Accesorios
 
 **Star Accesorios** es una tienda web de accesorios y joyería pensada para que los clientes puedan ver el catálogo y comprar de forma simple y rápida.
 
 🔗 https://star-accesorios.vercel.app
 
-![Home de Star Accesorios](docs/preview-home.png)
+![Home de Star Accesorios](docs/preview-home.jpg)
 
 ## ¿Qué es?
 
@@ -52,7 +52,7 @@ Organizados en cinco categorías: Acero Quirúrgico, Acero Dorado, Fantasía, Co
 - Adaptado para usar desde celular o computadora.
 - Puede instalarse como app en el dispositivo para acceder más rápido.
 
-<p align="center"><img src="docs/preview-mobile.png" alt="Star Accesorios en celular" width="300" /></p>
+<p align="center"><img src="docs/preview-mobile.jpg" alt="Star Accesorios en celular" width="300" /></p>
 
 ### Gestión del catálogo (uso interno)
 
