@@ -52,6 +52,8 @@ Organizados en cinco categorías: Acero Quirúrgico, Acero Dorado, Fantasía, Co
 - Adaptado para usar desde celular o computadora.
 - Puede instalarse como app en el dispositivo para acceder más rápido.
 
+<p align="center"><img src="docs/preview-mobile.png" alt="Star Accesorios en celular" width="300" /></p>
+
 ### Gestión del catálogo (uso interno)
 
 Incluye un panel privado de administración, accesible solo para los emails autorizados:
