@@ -1,4 +1,4 @@
-const CACHE_NAME = 'star-accesorios-v4';
+const CACHE_NAME = 'star-accesorios-v5';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
