@@ -1,9 +1,11 @@
-const CACHE_NAME = 'star-accesorios-v3';
+const CACHE_NAME = 'star-accesorios-v4';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
-  '/estrella.png',
-  '/favicon.svg',
+  '/favicon-32.png',
+  '/icon-192.png',
+  '/icon-512.png',
+  '/apple-touch-icon.png',
 ];
 
 self.addEventListener('install', (event) => {
