@@ -5,6 +5,7 @@ import CardCarrito from '../layoudShopLogM/Card1-Carrito/CardCarrito'
 import { getCarritoId } from '../../store/useStore'
 import barra from './Botones/barra.svg'
 import search from './Botones/search-normal.svg'
+import users from './Botones/user.svg'
 import Cart from './Botones/cart.svg'
 
 export default function LayoutShop({
@@ -39,7 +40,7 @@ export default function LayoutShop({
         </div>
 
         <div className={styles.right}>
-          <button className={styles.adminBtn} onClick={() => navigate('/admin')}>Admin</button>
+          <button onClick={() => navigate('/admin')} aria-label="Admin"><img src={users} alt="Admin" /></button>
           <button onClick={() => setCartOpen(true)} aria-label="Abrir carrito"><img src={Cart} alt="cart" /></button>
           {prod.length > 0 && <p className={styles.cartBadge}>{prod.length}</p>}
         </div>
