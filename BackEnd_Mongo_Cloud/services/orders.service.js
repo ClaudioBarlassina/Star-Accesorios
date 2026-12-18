@@ -4,12 +4,11 @@ import Product from "../models/product.model.js";
 const RESERVA_MINUTOS = Number(process.env.ORDER_RESERVATION_MINUTES || 120);
 
 const normalizarNombreVariante = (v) => (v || "").trim();
-
 const keyLinea = (productId, variante) => `${String(productId)}__${normalizarNombreVariante(variante)}`;
 
 const generarCodigo = async () => {
   for (let i = 0; i < 8; i++) {
-    const n = Math.floor(100 + Math.random() * 9000); // 3-4 dígitos
+    const n = Math.floor(100 + Math.random() * 9000);
     const codigo = `#PED-${n}`;
     const existe = await Pedido.exists({ codigo });
     if (!existe) return codigo;
@@ -34,7 +33,7 @@ const construirMensajeWhatsApp = (pedido) => {
   if (pedido.entrega) lineas.push(`Entrega: ${pedido.entrega}`);
   if (pedido.pago) lineas.push(`Pago: ${pedido.pago}`);
   lineas.push("");
-  lineas.push("Quedo atento/a a la confirmación. Gracias!");
+  lineas.push("Quedo atento/a a la confirmacion. Gracias!");
   return lineas.join("\n");
 };
 
@@ -72,20 +71,17 @@ const stockDisponibleDe = (producto, varianteObj) => {
   return Math.max(0, Number(producto.stock) || 0);
 };
 
-const descontarStock = async ({ productId, variante, cantidad, session }) => {
+const descontarStock = async ({ productId, variante, cantidad }) => {
   const nombreVariante = normalizarNombreVariante(variante);
   if (nombreVariante) {
     const res = await Product.updateOne(
       { _id: productId, "variantes.nombre": nombreVariante, "variantes.stock": { $gte: cantidad } },
-      { $inc: { "variantes.$.stock": -cantidad, stock: -cantidad } },
-      { session }
+      { $inc: { "variantes.$.stock": -cantidad, stock: -cantidad } }
     );
     if ((res.matchedCount ?? res.n) !== 1) {
-      // compat con docs viejos que usen "color"
       const res2 = await Product.updateOne(
         { _id: productId, "variantes.color": nombreVariante, "variantes.stock": { $gte: cantidad } },
-        { $inc: { "variantes.$.stock": -cantidad, stock: -cantidad } },
-        { session }
+        { $inc: { "variantes.$.stock": -cantidad, stock: -cantidad } }
       );
       return (res2.matchedCount ?? res2.n) === 1;
     }
@@ -93,37 +89,29 @@ const descontarStock = async ({ productId, variante, cantidad, session }) => {
   }
   const res = await Product.updateOne(
     { _id: productId, stock: { $gte: cantidad } },
-    { $inc: { stock: -cantidad } },
-    { session }
+    { $inc: { stock: -cantidad } }
   );
   return (res.matchedCount ?? res.n) === 1;
 };
 
-const devolverStock = async ({ productId, variante, cantidad, session }) => {
+const devolverStock = async ({ productId, variante, cantidad }) => {
   const nombreVariante = normalizarNombreVariante(variante);
   if (nombreVariante) {
     const res = await Product.updateOne(
       { _id: productId, "variantes.nombre": nombreVariante },
-      { $inc: { "variantes.$.stock": cantidad, stock: cantidad } },
-      { session }
+      { $inc: { "variantes.$.stock": cantidad, stock: cantidad } }
     );
     if ((res.matchedCount ?? res.n) === 1) return true;
     const res2 = await Product.updateOne(
       { _id: productId, "variantes.color": nombreVariante },
-      { $inc: { "variantes.$.stock": cantidad, stock: cantidad } },
-      { session }
+      { $inc: { "variantes.$.stock": cantidad, stock: cantidad } }
     );
     return (res2.matchedCount ?? res2.n) === 1;
   }
-  const res = await Product.updateOne(
-    { _id: productId },
-    { $inc: { stock: cantidad } },
-    { session }
-  );
+  const res = await Product.updateOne({ _id: productId }, { $inc: { stock: cantidad } });
   return (res.matchedCount ?? res.n) === 1;
 };
 
-// Expira reservas vencidas y devuelve su stock. Se ejecuta de forma oportunista.
 export const expirarPedidosVencidos = async () => {
   const ahora = new Date();
   const vencidos = await Pedido.find({
@@ -142,7 +130,6 @@ export const expirarPedidosVencidos = async () => {
 
 export const expirarPedidoPorId = async (id) => {
   const ahora = new Date();
-  // claim atómico para evitar doble devolución
   const pedido = await Pedido.findOneAndUpdate(
     { _id: id, estado: "pendiente", stockDevuelto: false, expiresAt: { $ne: null, $lte: ahora } },
     { $set: { estado: "expirado", stockDevuelto: true, cancelledAt: ahora } },
@@ -150,12 +137,11 @@ export const expirarPedidoPorId = async (id) => {
   );
   if (!pedido) return { expired: false };
 
-  // Devolver stock reservado. Si falla, dejamos registro en logs (no reventamos).
   for (const item of pedido.productos) {
     try {
       await devolverStock({ productId: item.productId, variante: item.variante, cantidad: item.cantidad });
     } catch (e) {
-      console.error(`⚠️ No se pudo devolver stock de pedido ${pedido.codigo}:`, e.message);
+      console.error(`No se pudo devolver stock de pedido ${pedido.codigo}:`, e.message);
     }
   }
   return { expired: true, pedido };
@@ -167,33 +153,34 @@ export const crearPedidoService = async (data) => {
   const items = Array.isArray(data?.productos) ? data.productos : [];
   if (items.length === 0) throw errorNegocio("El pedido no tiene productos", "PEDIDO_VACIO");
 
-  // Normalizar y agrupar por producto+variante
   const grouped = new Map();
   for (const raw of items) {
     const productId = String(raw._id || raw.productId || "");
     const cantidad = Number(raw.cantidad);
     const variante = normalizarNombreVariante(raw.variante);
-    if (!productId) throw errorNegocio("Producto inválido en el pedido", "PRODUCTO_INVALIDO");
+    if (!productId) throw errorNegocio("Producto invalido en el pedido", "PRODUCTO_INVALIDO");
     if (!Number.isFinite(cantidad) || cantidad <= 0) {
-      throw errorNegocio("Cantidad inválida en el pedido", "CANTIDAD_INVALIDA");
+      throw errorNegocio("Cantidad invalida en el pedido", "CANTIDAD_INVALIDA");
     }
     const key = keyLinea(productId, variante);
-    const prev = grouped.get(key) || { productId, variante, cantidad: 0 };
+    const prev = grouped.get(key) || { productId, variante, cantidad: 0, raw };
     prev.cantidad += cantidad;
+    prev.raw = raw;
     grouped.set(key, prev);
   }
 
-  // Validar y preparar snapshot
   const productosLimpios = [];
   let total = 0;
   const productosCache = new Map();
 
-  for (const { productId, variante, cantidad } of grouped.values()) {
+  for (const { productId, variante, cantidad, raw } of grouped.values()) {
     const producto = productosCache.get(productId) || await obtenerProducto(productId);
     productosCache.set(productId, producto);
     const varianteObj = varianteDeProducto(producto, variante);
     const disponible = stockDisponibleDe(producto, varianteObj);
-    const nombre = varianteObj ? `${producto.nombre} (${normalizarNombreVariante(varianteObj.nombre || varianteObj.color || variante)})` : producto.nombre;
+    const nombre = varianteObj
+      ? `${producto.nombre} (${normalizarNombreVariante(varianteObj.nombre || varianteObj.color || variante)})`
+      : producto.nombre;
 
     if (disponible < cantidad) {
       throw errorNegocio(
@@ -205,18 +192,17 @@ export const crearPedidoService = async (data) => {
 
     const precio = Number(producto.precio) || 0;
     total += precio * cantidad;
-    const image = producto.images?.[0]?.url || rawImageFrom(producto, varianteObj);
+    const image = producto.images?.[0]?.url || varianteObj?.imageUrl || raw?.image || raw?.images?.[0]?.url || raw?.images || "";
     productosLimpios.push({
       productId,
       nombre: producto.nombre,
       variante: varianteObj ? normalizarNombreVariante(varianteObj.nombre || varianteObj.color || variante) : "",
       precio,
       cantidad,
-      image: image || "",
+      image: typeof image === "string" ? image : "",
     });
   }
 
-  // Descontar/reservar stock de forma atómica por ítem. Si falla, revertir.
   const descontados = [];
   try {
     for (const item of productosLimpios) {
@@ -226,7 +212,6 @@ export const crearPedidoService = async (data) => {
         cantidad: item.cantidad,
       });
       if (!ok) {
-        // releer para mensaje útil
         const actual = await Product.findById(item.productId).lean();
         const varianteObj = actual ? varianteDeProductoLike(actual, item.variante) : null;
         const disponible = actual ? stockDisponibleDe(actual, varianteObj) : 0;
@@ -241,8 +226,9 @@ export const crearPedidoService = async (data) => {
     }
 
     const ahora = new Date();
-    const expiresAt = new Date(ahora.getTime() + RESERVA_MINUTOS * 60 * 1000);
+    const esPresencial = data?.origen === "presencial";
     const codigo = await generarCodigo();
+    const expiresAt = esPresencial ? null : new Date(ahora.getTime() + RESERVA_MINUTOS * 60 * 1000);
 
     const pedido = new Pedido({
       codigo,
@@ -256,17 +242,18 @@ export const crearPedidoService = async (data) => {
       },
       productos: productosLimpios,
       entrega: data?.entrega || "",
-      pago: data?.pago || "whatsapp",
+      pago: data?.pago || (esPresencial ? "efectivo" : "whatsapp"),
       total,
-      estado: "pendiente",
+      estado: esPresencial ? "confirmado" : "pendiente",
       origen: data?.origen || "whatsapp",
       reservedAt: ahora,
       expiresAt,
+      confirmedAt: esPresencial ? ahora : null,
       stockDevuelto: false,
       fecha: ahora,
     });
 
-    pedido.whatsappMessage = construirMensajeWhatsApp(pedido);
+    pedido.whatsappMessage = esPresencial ? "" : construirMensajeWhatsApp(pedido);
     const guardado = await pedido.save();
 
     return {
@@ -277,22 +264,16 @@ export const crearPedidoService = async (data) => {
       codigo: guardado.codigo,
     };
   } catch (error) {
-    // revertir lo descontado
     for (const item of descontados) {
       try {
         await devolverStock({ productId: item.productId, variante: item.variante, cantidad: item.cantidad });
       } catch (e) {
-        console.error("⚠️ Error revirtiendo stock tras fallo de pedido:", e.message);
+        console.error("Error revirtiendo stock tras fallo de pedido:", e.message);
       }
     }
     throw error;
   }
 };
-
-function rawImageFrom(producto, varianteObj) {
-  if (varianteObj?.imageUrl) return varianteObj.imageUrl;
-  return producto?.images?.[0]?.url || "";
-}
 
 function varianteDeProductoLike(producto, varianteNombre) {
   const nombre = normalizarNombreVariante(varianteNombre);
@@ -316,19 +297,16 @@ export const getPedidoByIdService = async (id) => {
 export const confirmarPedidoService = async (id) => {
   const pedido = await Pedido.findById(id);
   if (!pedido) throw errorNegocio("Pedido no encontrado", "PEDIDO_NO_ENCONTRADO", { status: 404 });
-
-  if (pedido.estado === "confirmado") return pedido;
+  if (pedido.estado === "confirmado" || pedido.estado === "entregado") return pedido;
 
   if (pedido.estado === "pendiente") {
-    // si ya expiró, expirar y avisar
     if (pedido.expiresAt && pedido.expiresAt <= new Date()) {
       await expirarPedidoPorId(id);
-      throw errorNegocio("La reserva del pedido expiró. El stock fue liberado.", "PEDIDO_EXPIRADO");
+      throw errorNegocio("La reserva del pedido expiro. El stock fue liberado.", "PEDIDO_EXPIRADO");
     }
     pedido.estado = "confirmado";
     pedido.confirmedAt = new Date();
-    pedido.expiresAt = null; // ya no aplica
-    // stockDevuelto debe permanecer false: el stock quedó descontado definitivamente
+    pedido.expiresAt = null;
     await pedido.save();
     return pedido;
   }
@@ -337,21 +315,23 @@ export const confirmarPedidoService = async (id) => {
     throw errorNegocio(`No se puede confirmar un pedido ${pedido.estado}`, "ESTADO_INVALIDO");
   }
 
-  throw errorNegocio("Estado de pedido no soportado", "ESTADO_INVALIDO");
+  // legacy states (procesando/enviado): allow promote to confirmado
+  pedido.estado = "confirmado";
+  pedido.confirmedAt = pedido.confirmedAt || new Date();
+  await pedido.save();
+  return pedido;
 };
 
 export const cancelarPedidoService = async (id) => {
   const pedido = await Pedido.findById(id);
   if (!pedido) throw errorNegocio("Pedido no encontrado", "PEDIDO_NO_ENCONTRADO", { status: 404 });
-
   if (pedido.estado === "cancelado" || pedido.estado === "expirado") return pedido;
 
-  if (pedido.estado === "confirmado") {
+  if (pedido.estado === "confirmado" || pedido.estado === "entregado") {
     throw errorNegocio("No se puede cancelar un pedido ya confirmado desde este endpoint", "ESTADO_INVALIDO");
   }
 
   if (pedido.estado === "pendiente") {
-    // claim atómico para evitar doble devolución
     const claimed = await Pedido.findOneAndUpdate(
       { _id: id, estado: "pendiente", stockDevuelto: false },
       { $set: { estado: "cancelado", stockDevuelto: true, cancelledAt: new Date(), expiresAt: null } },
@@ -363,13 +343,37 @@ export const cancelarPedidoService = async (id) => {
       try {
         await devolverStock({ productId: item.productId, variante: item.variante, cantidad: item.cantidad });
       } catch (e) {
-        console.error(`⚠️ No se pudo devolver stock al cancelar ${claimed.codigo}:`, e.message);
+        console.error(`No se pudo devolver stock al cancelar ${claimed.codigo}:`, e.message);
       }
     }
     return claimed;
   }
 
-  throw errorNegocio("Estado de pedido no soportado", "ESTADO_INVALIDO");
+  // legacy states (procesando/enviado) - no stock reservation tracked; just mark canceled
+  pedido.estado = "cancelado";
+  pedido.cancelledAt = new Date();
+  await pedido.save();
+  return pedido;
+};
+
+export const updatePedidoEstadoService = async (id, estado) => {
+  const estadosValidos = ["pendiente", "procesando", "enviado", "entregado", "confirmado", "cancelado", "expirado"];
+  if (!estadosValidos.includes(estado)) {
+    throw errorNegocio(`Estado invalido. Validos: ${estadosValidos.join(", ")}`, "ESTADO_INVALIDO");
+  }
+
+  if (estado === "confirmado") return confirmarPedidoService(id);
+  if (estado === "cancelado") return cancelarPedidoService(id);
+
+  const pedido = await Pedido.findById(id);
+  if (!pedido) throw errorNegocio("Pedido no encontrado", "PEDIDO_NO_ENCONTRADO", { status: 404 });
+
+  // Don't allow moving an actively reserved pending order to shipped states without confirming;
+  // but keep flexibility for legacy/admin.
+  pedido.estado = estado;
+  if (estado === "entregado") pedido.confirmedAt = pedido.confirmedAt || new Date();
+  await pedido.save();
+  return pedido;
 };
 
 export const getMisPedidosService = async (userId) => {
