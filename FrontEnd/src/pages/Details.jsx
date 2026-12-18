@@ -1,96 +1,66 @@
-import { useState, useEffect } from 'react'
-import { useParams } from "react-router-dom"
-import DetailsComponent from "../components/Details3/ProductDetails.jsx"
-import { getProductById } from "../api/products.api"
-import LayoutShop from "../components/layoudShopLogM/LayoutShop"
-import AuthComponent from "../components/layoudShopLogM/components/AuthModal/AuthComponent"
-import useAuthListener from "../components/layoudShopLogM/hooks/useAuthListener"
+﻿import { getProductById } from "../api/products.api"
+import { useEffect, useState } from "react"
+import { useParams, useNavigate } from "react-router-dom"
 import useStore from "../store/useStore"
+import LayoutShop from "../components/layoudShopLogM/LayoutShop"
+import Details from "../components/Details3/ProductDetails.jsx"
 
-const Details = () => {
-  const { id } = useParams()
+export default function ProductDetails() {
+  const [cartOpen, setCartOpen] = useState(false)
   const [product, setProduct] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [cartOpen, setCartOpen] = useState(false)
-  const user = useStore((s) => s.user)
-  const logout = useStore((s) => s.logout)
+
   const carrito = useStore((s) => s.Carrito)
   const incr = useStore((s) => s.addAumentar)
   const decr = useStore((s) => s.addDisminuir)
   const remov = useStore((s) => s.addEliminar)
-  useAuthListener()
 
-  const [error, setError] = useState(null)
+  const navigate = useNavigate()
+  const { id } = useParams()
 
   useEffect(() => {
+    let mounted = true
     setLoading(true)
-    setError(null)
     getProductById(id)
-      .then(res => setProduct(res.data))
-      .catch(err => {
-        console.error("Error al cargar producto:", err)
-        setProduct(null)
-        setError("No se pudo cargar el producto")
+      .then((res) => {
+        if (mounted) setProduct(res.data)
       })
-      .finally(() => setLoading(false))
+      .catch((err) => {
+        console.error(err)
+      })
+      .finally(() => mounted && setLoading(false))
+    return () => { mounted = false }
   }, [id])
+
+  const layoutProps = {
+    prod: carrito,
+    incr,
+    decr,
+    remov,
+    cartOpen,
+    setCartOpen,
+    EnlaseFinalizar: () => navigate("/order"),
+  }
 
   if (loading) {
     return (
-      <LayoutShop
-        user={user}
-        logout={logout}
-        authComponent={<AuthComponent />}
-        prod={carrito}
-        incr={incr}
-        decr={decr}
-        remov={remov}
-        cartOpen={cartOpen}
-        setCartOpen={setCartOpen}
-        onSearch={() => {}}
-      >
-        <div style={{ textAlign: 'center', padding: '4rem', fontFamily: 'var(--body)', color: 'var(--text-secondary)', animation: 'pulse 1.5s ease infinite' }}>Cargando producto...</div>
+      <LayoutShop {...layoutProps}>
+        <div style={{ padding: "120px 20px", textAlign: "center", fontFamily: "var(--body)" }}>Cargando producto...</div>
       </LayoutShop>
     )
   }
 
-  if (error) {
+  if (!product) {
     return (
-      <LayoutShop
-        user={user}
-        logout={logout}
-        authComponent={<AuthComponent />}
-        prod={carrito}
-        incr={incr}
-        decr={decr}
-        remov={remov}
-        cartOpen={cartOpen}
-        setCartOpen={setCartOpen}
-        onSearch={() => {}}
-      >
-        <div style={{ textAlign: 'center', padding: '4rem', fontFamily: 'var(--body)', color: 'var(--text-secondary)' }}>{error}</div>
+      <LayoutShop {...layoutProps}>
+        <div style={{ padding: "120px 20px", textAlign: "center", fontFamily: "var(--body)" }}>Producto no encontrado</div>
       </LayoutShop>
     )
   }
 
   return (
-    <div>
-      <LayoutShop
-        user={user}
-        logout={logout}
-        authComponent={<AuthComponent />}
-        prod={carrito}
-        incr={incr}
-        decr={decr}
-        remov={remov}
-        cartOpen={cartOpen}
-        setCartOpen={setCartOpen}
-        onSearch={() => {}}
-      >
-        <DetailsComponent product={product} />
-      </LayoutShop>
-    </div>
+    <LayoutShop {...layoutProps}>
+      <Details product={product} />
+    </LayoutShop>
   )
 }
-
-export default Details
