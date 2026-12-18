@@ -14,20 +14,20 @@ export const createClient = (path) => {
 
   instance.interceptors.request.use(async (config) => {
     const adminToken = localStorage.getItem("admin_panel_token");
-    const url = String(config?.url || "");
-    const isAdminApi = path.startsWith("/api/admin") || path.startsWith("/api/pedidos") || (path.startsWith("/api/products") && ["post","put","patch","delete"].includes((config.method||"").toLowerCase()));
+    const isAdminApi =
+      path.startsWith("/api/admin") ||
+      path.startsWith("/api/pedidos") ||
+      (path.startsWith("/api/products") && ["post", "put", "patch", "delete"].includes((config.method || "").toLowerCase()));
 
-    // Para panel admin por contraseña, priorizar token del panel.
-    if (adminToken && isAdminApi) {
-      config.headers.Authorization = `Bearer ${adminToken}`;
-      return config;
-    }
-
+    // Priorizar sesión Firebase (admin Google). Fallback: token por contraseña.
     const user = auth.currentUser;
     if (user) {
       const token = await user.getIdToken();
       config.headers.Authorization = `Bearer ${token}`;
-    } else if (adminToken) {
+      return config;
+    }
+
+    if (adminToken && (isAdminApi || true)) {
       config.headers.Authorization = `Bearer ${adminToken}`;
     }
     return config;

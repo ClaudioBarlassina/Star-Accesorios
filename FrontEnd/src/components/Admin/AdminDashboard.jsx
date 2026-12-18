@@ -1,7 +1,9 @@
 ﻿import { useState, useEffect, useMemo, useCallback } from "react"
+import { onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut } from "firebase/auth"
+import { auth } from "../layoudShopLogM/firebase/firebase"
+import { ADMIN_EMAILS } from "../../config/admin"
 import { getProducts, patchProductStock } from "../../api/products.api"
 import { getPedidos, confirmarPedido, cancelarPedido, expirarPedidos } from "../../api/orders.api"
-import { adminSession, adminLogin } from "../../api/admin.api"
 import styles from "./AdminDashboard.module.css"
 
 const s = {
@@ -130,9 +132,8 @@ function StockEditor({ product, onSaved, toast }) {
 export default function AdminDashboard() {
   const [tab, setTab] = useState("pedidos")
   const [toast, setToast] = useState(null)
-  const [authed, setAuthed] = useState(false)
-  const [checking, setChecking] = useState(true)
-  const [password, setPassword] = useState("")
+  const [user, setUser] = useState(null)
+  const [authReady, setAuthReady] = useState(false)
   const [loginError, setLoginError] = useState("")
 
   const [pedidos, setPedidos] = useState([])
@@ -145,6 +146,16 @@ export default function AdminDashboard() {
   const showToast = useCallback((type, msg) => {
     setToast({ type, msg })
     setTimeout(() => setToast(null), 3000)
+  }, [])
+
+  const isAdmin = !!user?.email && ADMIN_EMAILS.includes(user.email.toLowerCase())
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (u) => {
+      setUser(u)
+      setAuthReady(true)
+    })
+    return () => unsub()
   }, [])
 
   const loadPedidos = useCallback(async () => {
@@ -173,38 +184,19 @@ export default function AdminDashboard() {
   }, [showToast])
 
   useEffect(() => {
-    let mounted = true
-    ;(async () => {
-      try {
-        const token = localStorage.getItem("admin_panel_token")
-        if (!token) { if (mounted) setAuthed(false); return }
-        await adminSession()
-        if (mounted) setAuthed(true)
-      } catch {
-        localStorage.removeItem("admin_panel_token")
-        if (mounted) setAuthed(false)
-      } finally {
-        if (mounted) setChecking(false)
-      }
-    })()
-    return () => { mounted = false }
-  }, [])
-
-  useEffect(() => {
-    if (!authed) return
+    if (!isAdmin) return
     loadPedidos()
     loadProducts()
-  }, [authed, loadPedidos, loadProducts])
+  }, [isAdmin, loadPedidos, loadProducts])
 
   useEffect(() => {
-    if (!authed) return
+    if (!isAdmin) return
     const t = setInterval(() => {
       setTick((n) => n + 1)
-      // refresco suave para que expiraciones se reflejen
       loadPedidos()
     }, 30000)
     return () => clearInterval(t)
-  }, [authed, loadPedidos])
+  }, [isAdmin, loadPedidos])
 
   const pedidosPendientes = useMemo(() => pedidos.filter((p) => p.estado === "pendiente"), [pedidos, tick])
   const pedidosOtros = useMemo(() => pedidos.filter((p) => p.estado !== "pendiente"), [pedidos])
@@ -215,18 +207,23 @@ export default function AdminDashboard() {
     return products.filter((p) => `${p.nombre} ${p.categoria || ""} ${p.subcategoria || ""}`.toLowerCase().includes(term))
   }, [products, q])
 
-  const doLogin = async (e) => {
-    e.preventDefault()
+  const doLogin = async () => {
     setLoginError("")
     try {
-      const { data } = await adminLogin(password)
-      localStorage.setItem("admin_panel_token", data.token)
-      setAuthed(true)
-      setPassword("")
-      showToast("success", "Acceso concedido")
+      const provider = new GoogleAuthProvider()
+      provider.setCustomParameters({ prompt: "select_account" })
+      await signInWithPopup(auth, provider)
     } catch (err) {
-      setLoginError(err.response?.data?.error || "No se pudo iniciar sesión")
+      if (err?.code !== "auth/popup-closed-by-user") {
+        setLoginError(err?.message || "No se pudo iniciar sesión con Google")
+      }
     }
+  }
+
+  const doLogout = async () => {
+    await signOut(auth)
+    setPedidos([])
+    setProducts([])
   }
 
   const onConfirm = async (id) => {
@@ -262,35 +259,50 @@ export default function AdminDashboard() {
     }
   }
 
-  if (checking) {
+  if (!authReady) {
     return <div className={styles.adminContainer}><p style={{ fontFamily: "var(--body)" }}>Cargando panel...</p></div>
   }
 
-  if (!authed) {
+  if (!user) {
     return (
       <div className={styles.adminContainer}>
         <Toast toast={toast} onClose={() => setToast(null)} />
-        <div style={{ maxWidth: 420, margin: "40px auto", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", padding: 24 }}>
+        <div style={{ maxWidth: 440, margin: "40px auto", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", padding: 24 }}>
           <h1 style={{ ...s.title, marginBottom: 8 }}>Panel Admin</h1>
           <p style={{ marginTop: 0, color: "var(--text-secondary)", fontFamily: "var(--body)", fontSize: 14 }}>
-            Ingresá la contraseña para gestionar pedidos y stock.
+            Ingresá con Google. Solo las cuentas autorizadas pueden gestionar pedidos y stock.
           </p>
-          <form onSubmit={doLogin}>
-            <input
-              type="password"
-              style={s.input}
-              placeholder="Contraseña"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-            {loginError && <div style={{ marginTop: 10, color: "#b91c1c", fontSize: 13, fontFamily: "var(--ui)" }}>{loginError}</div>}
-            <button type="submit" style={{ ...s.btn, background: "var(--gold)", color: "white", width: "100%", marginTop: 14, padding: 12 }}>
-              Entrar
-            </button>
-          </form>
-          <p style={{ marginBottom: 0, marginTop: 14, fontSize: 12, color: "var(--text-secondary)", fontFamily: "var(--body)" }}>
-            Configurá <code>ADMIN_PANEL_PASSWORD</code> en el backend.
+          {loginError && <div style={{ marginBottom: 12, color: "#b91c1c", fontSize: 13, fontFamily: "var(--ui)" }}>{loginError}</div>}
+          <button onClick={doLogin} style={{ ...s.btn, background: "white", color: "var(--text)", width: "100%", padding: 12, border: "1px solid var(--border)", display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}>
+            <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+              <path fill="#EA4335" d="M24 9.5c3.54 0 6.72 1.22 9.22 3.6l6.9-6.9C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l8.04 6.24C12.43 13.72 17.74 9.5 24 9.5z"/>
+              <path fill="#4285F4" d="M46.5 24.5c0-1.64-.15-3.22-.43-4.74H24v9h12.65c-.55 2.96-2.2 5.47-4.67 7.15l7.2 5.59C43.4 37.35 46.5 31.44 46.5 24.5z"/>
+              <path fill="#FBBC05" d="M10.6 28.54A14.5 14.5 0 0 1 9.5 24c0-1.58.27-3.1.76-4.54l-8.04-6.24A23.94 23.94 0 0 0 0 24c0 3.87.93 7.53 2.56 10.78l8.04-6.24z"/>
+              <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.81l-7.2-5.59c-2 1.35-4.56 2.15-8.7 2.15-6.26 0-11.57-4.22-13.47-9.96l-8.04 6.24C6.51 42.62 14.62 48 24 48z"/>
+            </svg>
+            Ingresar con Google
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  if (!isAdmin) {
+    return (
+      <div className={styles.adminContainer}>
+        <Toast toast={toast} onClose={() => setToast(null)} />
+        <div style={{ maxWidth: 480, margin: "40px auto", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", padding: 24 }}>
+          <h1 style={{ ...s.title, marginBottom: 8 }}>Acceso no autorizado</h1>
+          <p style={{ marginTop: 0, color: "var(--text-secondary)", fontFamily: "var(--body)", fontSize: 14 }}>
+            La cuenta <strong>{user.email}</strong> no tiene permisos de administrador.
           </p>
+          <p style={{ color: "var(--text-secondary)", fontFamily: "var(--body)", fontSize: 13 }}>
+            Si necesitás acceso, pedí que agreguen tu email en la configuración de admin.
+          </p>
+          <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
+            <button onClick={doLogout} style={{ ...s.btn, background: "white", border: "1px solid var(--border)", color: "var(--text)" }}>Cerrar sesión</button>
+            <button onClick={doLogin} style={{ ...s.btn, background: "var(--gold)", color: "white" }}>Usar otra cuenta</button>
+          </div>
         </div>
       </div>
     )
@@ -301,9 +313,12 @@ export default function AdminDashboard() {
       <Toast toast={toast} onClose={() => setToast(null)} />
 
       <div className={styles.adminHeader}>
-        <h1 style={s.title}>Panel de pedidos y stock</h1>
+        <div>
+          <h1 style={s.title}>Panel de pedidos y stock</h1>
+          <p style={{ margin: "6px 0 0", fontSize: 13, color: "var(--text-secondary)", fontFamily: "var(--body)" }}>{user.email}</p>
+        </div>
         <div className={styles.headerButtons}>
-          <button style={{ ...s.btn, background: "transparent", border: "1px solid var(--border)", color: "var(--text)" }} onClick={() => { localStorage.removeItem("admin_panel_token"); setAuthed(false) }}>
+          <button style={{ ...s.btn, background: "transparent", border: "1px solid var(--border)", color: "var(--text)" }} onClick={doLogout}>
             Salir
           </button>
         </div>
