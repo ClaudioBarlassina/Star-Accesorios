@@ -1,5 +1,5 @@
-.conteiner_Orden {
-  max-width: 720px;
+﻿.conteiner_Orden {
+  max-width: 760px;
   margin: 100px auto 40px;
   padding: var(--space-xl);
   background: var(--surface);
@@ -11,16 +11,33 @@
 .conteiner_Orden h2 {
   font-family: var(--heading);
   text-align: center;
-  margin-bottom: var(--space-xl);
-  font-size: 24px;
+  margin-bottom: 8px;
+  font-size: 28px;
   color: var(--text);
   letter-spacing: 0.5px;
+}
+
+.subtitle {
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: 14px;
+  margin: 0 0 var(--space-xl);
+  line-height: 1.5;
 }
 
 .conteiner_Orden_item {
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
+}
+
+.emptyState {
+  padding: 24px;
+  text-align: center;
+  color: var(--text-secondary);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
 }
 
 .tabla_orden_final {
@@ -35,6 +52,60 @@
   margin-top: var(--space-md);
   font-family: var(--subheading);
   color: var(--gold-dark);
+}
+
+.formBlock {
+  margin-top: 20px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: #fcfcfa;
+}
+
+.formTitle {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-family: var(--ui);
+  color: var(--text);
+}
+
+.formGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.input {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-family: var(--body);
+  font-size: 14px;
+  background: white;
+  box-sizing: border-box;
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--gold);
+}
+
+.helperText {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.errorBox {
+  margin-top: 14px;
+  padding: 12px 14px;
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
 }
 
 .button_order {
@@ -58,12 +129,17 @@
 }
 
 .button_order button:first-child {
-  background: var(--dark);
+  background: #1f8f4e;
   color: #fff;
 }
 
-.button_order button:first-child:hover {
-  background: var(--gold);
+.button_order button:first-child:hover:not(:disabled) {
+  background: #187341;
+}
+
+.button_order button:first-child:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .button_order button:last-child {
@@ -74,4 +150,9 @@
 
 .button_order button:last-child:hover {
   border-color: var(--text);
+}
+
+@media (max-width: 640px) {
+  .conteiner_Orden { padding: 16px; margin: 90px 12px 24px; }
+  .formGrid { grid-template-columns: 1fr; }
 }

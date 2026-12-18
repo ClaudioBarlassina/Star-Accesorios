@@ -1,32 +1,37 @@
-import {
+﻿import {
   crearPedidoService,
   getPedidosService,
   getPedidoByIdService,
-  updatePedidoEstadoService,
+  confirmarPedidoService,
+  cancelarPedidoService,
+  expirarPedidosVencidos,
   getMisPedidosService,
 } from "../services/orders.service.js";
 
+const mapPedidoError = (error) => {
+  const status = error.status || (error.code === "STOCK_INSUFICIENTE" ? 400 : 500);
+  return { status, body: { error: error.message, code: error.code, ...((error.disponible !== undefined) ? { disponible: error.disponible } : {}) } };
+};
+
 export const crearPedido = async (req, res) => {
   try {
-    console.log("📥 Pedido recibido en controller:", req.body);
-    const pedido = await crearPedidoService({ ...req.body, userId: req.userId || null });
-    res.status(201).json(pedido);
+    const result = await crearPedidoService({ ...req.body, userId: req.userId || null });
+    res.status(201).json(result);
   } catch (error) {
     console.error("❌ Error al crear pedido:", error.message);
-    if (error.code === "STOCK_INSUFICIENTE") {
-      return res.status(400).json({ error: error.message });
-    }
-    res.status(500).json(error.message);
+    const { status, body } = mapPedidoError(error);
+    res.status(status).json(body);
   }
 };
 
 export const getPedidos = async (req, res) => {
   try {
-    const pedidos = await getPedidosService();
+    const { estado } = req.query;
+    const pedidos = await getPedidosService({ estado });
     res.json(pedidos);
   } catch (error) {
     console.error("❌ Error al obtener pedidos:", error.message);
-    res.status(500).json({ error: "Error al cargar los pedidos. Verificá la conexión a la base de datos." });
+    res.status(500).json({ error: "Error al cargar los pedidos." });
   }
 };
 
@@ -43,20 +48,47 @@ export const getPedidoById = async (req, res) => {
   }
 };
 
+export const confirmarPedido = async (req, res) => {
+  try {
+    const pedido = await confirmarPedidoService(req.params.id);
+    res.json(pedido);
+  } catch (error) {
+    console.error("❌ Error confirmando pedido:", error.message);
+    const { status, body } = mapPedidoError(error);
+    res.status(status === 500 ? 400 : status).json(body);
+  }
+};
+
+export const cancelarPedido = async (req, res) => {
+  try {
+    const pedido = await cancelarPedidoService(req.params.id);
+    res.json(pedido);
+  } catch (error) {
+    console.error("❌ Error cancelando pedido:", error.message);
+    const { status, body } = mapPedidoError(error);
+    res.status(status === 500 ? 400 : status).json(body);
+  }
+};
+
+export const expirarPedidos = async (_req, res) => {
+  try {
+    const result = await expirarPedidosVencidos();
+    res.json({ ok: true, ...result });
+  } catch (error) {
+    console.error("❌ Error expirando pedidos:", error.message);
+    res.status(500).json({ error: "Error al expirar pedidos." });
+  }
+};
+
+// Compat: endpoint viejo de cambio de estado
 export const updatePedidoEstado = async (req, res) => {
   try {
     const { estado } = req.body;
-    const estadosValidos = ["pendiente", "procesando", "enviado", "entregado", "cancelado"];
-
-    if (!estado || !estadosValidos.includes(estado)) {
-      return res.status(400).json({ error: `Estado inválido. Válidos: ${estadosValidos.join(", ")}` });
-    }
-
-    const pedido = await updatePedidoEstadoService(req.params.id, estado);
-    res.json(pedido);
+    if (estado === "confirmado") return confirmarPedido(req, res);
+    if (estado === "cancelado") return cancelarPedido(req, res);
+    return res.status(400).json({ error: "Usa /confirm o /cancel para pedidos con reserva de stock." });
   } catch (error) {
-    console.error("❌ Error actualizando estado:", error.message);
-    res.status(404).json({ error: error.message });
+    res.status(400).json({ error: error.message });
   }
 };
 

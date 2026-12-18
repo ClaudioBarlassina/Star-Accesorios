@@ -1,5 +1,5 @@
-import express from "express";
-import cors from "cors"
+﻿import express from "express";
+import cors from "cors";
 import dotenv from "dotenv";
 import multer from "multer";
 import { connectDB } from "./config/mongo.js";
@@ -7,7 +7,8 @@ import productsRoutes from "./routes/products.routes.js";
 import ordersRoutes from "./routes/orders.routes.js";
 import carouselRoutes from "./routes/carousel.routes.js";
 import usersRoutes from "./routes/users.routes.js";
-import cloudinary from "./config/cloudinary.js";
+import adminRoutes from "./routes/admin.routes.js";
+import { expirarPedidosVencidos } from "./services/orders.service.js";
 
 dotenv.config();
 
@@ -19,6 +20,7 @@ app.use("/api/pedidos", ordersRoutes);
 app.use("/api/products", productsRoutes);
 app.use("/api/carousel", carouselRoutes);
 app.use("/api/users", usersRoutes);
+app.use("/api/admin", adminRoutes);
 
 app.use((err, _req, res, _next) => {
   if (err instanceof multer.MulterError) {
@@ -32,8 +34,13 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: err.message || "Error interno del servidor" });
 });
 
-// 🔥 conectar Mongo
+// conectar Mongo
 connectDB();
+
+// Job simple para liberar reservas vencidas (cada 5 min)
+setInterval(() => {
+  expirarPedidosVencidos().catch((e) => console.error("⚠️ Error expirando reservas:", e.message));
+}, 5 * 60 * 1000);
 
 app.listen(process.env.PORT || 3002, () => {
   console.log("Servidor en puerto " + (process.env.PORT || 3002));

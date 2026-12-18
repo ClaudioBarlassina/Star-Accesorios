@@ -1,32 +1,50 @@
-import mongoose from "mongoose";
+﻿import mongoose from "mongoose";
 
-const PedidoSchema = new mongoose.Schema({
-  userId: String,
-  cliente: {
-    nombre: String,
-    apellido: String,
-    email: String,
-    telefono: String,
-    direccion: String,
+const pedidoProductoSchema = new mongoose.Schema(
+  {
+    productId: { type: String, required: true },
+    nombre: { type: String, required: true },
+    variante: { type: String, default: "" },
+    precio: { type: Number, required: true, min: 0 },
+    cantidad: { type: Number, required: true, min: 1 },
+    image: { type: String, default: "" },
   },
-  productos: [
-    {
-      _id: String,
-      nombre: String,
-      variante: String,
-      precio: Number,
-      cantidad: Number,
-      categoria: String,
-      subcategoria: String,
-      images: String,
-      descripcion: String,
+  { _id: false }
+);
+
+const PedidoSchema = new mongoose.Schema(
+  {
+    codigo: { type: String, required: true, unique: true, index: true },
+    // compat con pedidos viejos
+    userId: { type: String, default: null },
+    cliente: {
+      nombre: { type: String, default: "" },
+      apellido: { type: String, default: "" },
+      email: { type: String, default: "" },
+      telefono: { type: String, default: "" },
+      direccion: { type: String, default: "" },
     },
-  ],
-  entrega: String,
-  pago: String,
-  total: Number,
-  estado: String,
-  origen: String,
-  fecha: Date,
-});
+    productos: [pedidoProductoSchema],
+    entrega: { type: String, default: "" },
+    pago: { type: String, default: "" },
+    total: { type: Number, required: true, min: 0 },
+    estado: {
+      type: String,
+      enum: ["pendiente", "confirmado", "cancelado", "expirado"],
+      default: "pendiente",
+      index: true,
+    },
+    origen: { type: String, default: "whatsapp" },
+    // Reserva temporal: mientras esté pendiente y no haya expirado, el stock queda reservado.
+    expiresAt: { type: Date, default: null, index: true },
+    reservedAt: { type: Date, default: null },
+    confirmedAt: { type: Date, default: null },
+    cancelledAt: { type: Date, default: null },
+    stockDevuelto: { type: Boolean, default: false },
+    whatsappMessage: { type: String, default: "" },
+    fecha: { type: Date, default: Date.now },
+  },
+  { timestamps: true }
+);
+
 export default mongoose.model("Pedido", PedidoSchema);

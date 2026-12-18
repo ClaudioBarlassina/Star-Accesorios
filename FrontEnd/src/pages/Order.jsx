@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import OrderSummary from "../components/OrderSumary/OrderSummary"
 import useStore from "../store/useStore"
 import { useNavigate } from 'react-router-dom'
@@ -15,12 +15,11 @@ const Order = () => {
     const incrementar = useStore(state => state.addAumentar)
     const decrementar = useStore(state => state.addDisminuir)
     const eliminar = useStore(state => state.addEliminar)
+    const crearPedidoWhatsApp = useStore(state => state.crearPedidoWhatsApp)
+    const loadingPedido = useStore(state => state.loadingPedido)
+    const errorPedido = useStore(state => state.errorPedido)
     useAuthListener()
 
-    const handleCheckout = () => {
-      if (items.length === 0) return
-      navigate("/checkout")
-    }
     const handleContinue = () => {
       navigate("/")
     }
@@ -42,8 +41,10 @@ const Order = () => {
           onIncrease={incrementar}
           onDecrease={decrementar}
           onRemove={eliminar}
-          onCheckout={handleCheckout}
           onContinue={handleContinue}
+          onCreateWhatsAppOrder={crearPedidoWhatsApp}
+          loading={loadingPedido}
+          error={errorPedido}
         />
       </LayoutShop>
     )

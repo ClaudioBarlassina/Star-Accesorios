@@ -158,7 +158,7 @@ export default function LayoutShop({
             </div>
 
             <button className={styles.primary} onClick={EnlaseFinalizar}>
-              Finalizar compra
+              Pedir por WhatsApp
             </button>
 
             <button

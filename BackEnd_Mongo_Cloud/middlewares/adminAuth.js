@@ -1,3 +1,5 @@
+﻿import { verifyAdminToken } from "./adminPanelAuth.js";
+
 const WEB_API_KEY = process.env.WEB_API_KEY;
 const adminEmails = (process.env.ADMIN_EMAILS || "")
   .split(",")
@@ -10,24 +12,25 @@ export const adminAuth = async (req, res, next) => {
     const token = header.startsWith("Bearer ") ? header.slice(7) : null;
 
     if (!token) {
-      console.warn("⚠️ adminAuth: No se proporcionó token de autenticación");
       return res.status(401).json({ error: "Token no proporcionado" });
     }
 
+    // 1) Token del panel por contraseña (flujo simple solicitado)
+    if (verifyAdminToken(token)) {
+      req.adminEmail = "panel@local";
+      return next();
+    }
+
+    // 2) Firebase ID token (flujo existente)
     if (!WEB_API_KEY) {
-      console.error("❌ adminAuth: Variable WEB_API_KEY no configurada en el servidor");
-      return res.status(500).json({ error: "WEB_API_KEY no configurada en el servidor. Verificá las variables de entorno en Render." });
+      return res.status(500).json({ error: "WEB_API_KEY no configurada en el servidor." });
     }
-
     if (!adminEmails.length) {
-      console.error("❌ adminAuth: Variable ADMIN_EMAILS no configurada o vacía en el servidor");
-      return res.status(500).json({ error: "ADMIN_EMAILS no configurado en el servidor. Verificá las variables de entorno en Render." });
+      return res.status(500).json({ error: "ADMIN_EMAILS no configurado en el servidor." });
     }
 
-    // verificar el ID token contra Firebase con timeout
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10000);
-
     let response;
     try {
       response = await fetch(
@@ -41,29 +44,25 @@ export const adminAuth = async (req, res, next) => {
       );
     } catch (fetchError) {
       clearTimeout(timeout);
-      console.error("❌ adminAuth: Error conectando con Firebase Identity Toolkit:", fetchError.message);
-      return res.status(500).json({ error: "No se pudo conectar con el servicio de autenticación. Intentá de nuevo." });
+      console.error("❌ adminAuth: Error conectando con Firebase:", fetchError.message);
+      return res.status(500).json({ error: "No se pudo conectar con el servicio de autenticación." });
     }
     clearTimeout(timeout);
 
     const data = await response.json();
-
     if (!response.ok || !data.users || data.users.length === 0) {
-      console.warn("⚠️ adminAuth: Token inválido o expirado. Status Firebase:", response.status);
-      return res.status(401).json({ error: "Token inválido o expirado. Refrescá la página e iniciá sesión de nuevo." });
+      return res.status(401).json({ error: "Token inválido o expirado." });
     }
 
     const email = (data.users[0].email || "").toLowerCase();
-
     if (!adminEmails.includes(email)) {
-      console.warn("⚠️ adminAuth: Email no autorizado:", email);
-      return res.status(403).json({ error: "No autorizado. Tu email no está en la lista de administradores." });
+      return res.status(403).json({ error: "No autorizado." });
     }
 
     req.adminEmail = email;
     next();
   } catch (error) {
-    console.error("❌ adminAuth: Error inesperado:", error.message, error.stack);
-    res.status(500).json({ error: "Error validando sesión. Revisá los logs del servidor." });
+    console.error("❌ adminAuth:", error.message);
+    res.status(500).json({ error: "Error validando sesión." });
   }
 };
