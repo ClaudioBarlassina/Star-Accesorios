@@ -368,3 +368,18 @@
   }
 }
 
+.adminBtn {
+  font-family: var(--ui);
+  font-size: 12px !important;
+  font-weight: 600;
+  color: var(--text-secondary);
+  border: 1px solid var(--border) !important;
+  padding: 7px 10px !important;
+  border-radius: var(--radius-sm);
+  background: white !important;
+}
+.adminBtn:hover {
+  color: var(--gold-dark);
+  border-color: var(--gold) !important;
+  background: var(--gold-bg) !important;
+}

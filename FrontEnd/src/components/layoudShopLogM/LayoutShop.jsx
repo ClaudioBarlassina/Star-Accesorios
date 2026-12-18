@@ -1,5 +1,5 @@
 ﻿import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import styles from './LayoudShop.module.css'
 import CardCarrito from '../layoudShopLogM/Card1-Carrito/CardCarrito'
 import { getCarritoId } from '../../store/useStore'
@@ -18,6 +18,7 @@ export default function LayoutShop({
   remov,
   EnlaseFinalizar,
 }) {
+  const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
 
@@ -38,6 +39,7 @@ export default function LayoutShop({
         </div>
 
         <div className={styles.right}>
+          <button className={styles.adminBtn} onClick={() => navigate('/admin')}>Admin</button>
           <button onClick={() => setCartOpen(true)} aria-label="Abrir carrito"><img src={Cart} alt="cart" /></button>
           {prod.length > 0 && <p className={styles.cartBadge}>{prod.length}</p>}
         </div>
