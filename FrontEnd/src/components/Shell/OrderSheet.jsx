@@ -154,7 +154,7 @@ export default function OrderSheet() {
               <input
                 value={nombre}
                 onChange={(e) => { setNombre(e.target.value); setEnviado(null) }}
-                placeholder="Ej. Camila"
+                placeholder=""
                 className="w-full rounded-xl border border-linea bg-white px-4 py-3 text-sm text-carbon outline-none transition focus:border-champagne"
               />
             </div>
@@ -178,13 +178,6 @@ export default function OrderSheet() {
             </div>
           </div>
 
-          <div className="mt-6">
-            <div className="mb-2 flex items-center justify-between">
-              <h3 className="text-[11px] font-bold uppercase tracking-widest text-zinc-400">Vista previa del mensaje</h3>
-              <span className="font-mono text-[11px] font-semibold text-rose">{enviado?.codigo || '#PED-XXX'}</span>
-            </div>
-            <pre className="whitespace-pre-wrap rounded-xl border border-linea bg-white p-4 font-body text-[11px] leading-relaxed text-zinc-600">{preview}</pre>
-          </div>
         </>
       )}
     </BottomSheet>
