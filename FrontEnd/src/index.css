@@ -1,4 +1,19 @@
+@import "tailwindcss";
 @import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Noto+Serif:ital,wght@0,100..900;1,100..900&family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&display=swap');
+
+@theme {
+  --color-marfil: #FAF9F6;
+  --color-carbon: #18181B;
+  --color-champagne: #C99A7E;
+  --color-rose: #B76E79;
+  --color-blush: #F5ECE8;
+  --color-whatsapp: #25D366;
+  --color-whatsapp-dark: #1EBE5D;
+  --color-linea: #E7E5E4;
+  --color-linea-calida: #E6DDD0;
+  --font-display: 'Playfair Display', serif;
+  --font-body: 'Plus Jakarta Sans', sans-serif;
+}
 
 *,
 *::before,
@@ -96,24 +111,24 @@ button {
   --ui: 'Inter', sans-serif;
 
   /* --- Colors --- */
-  --bg: #faf8f5;
-  --surface: #ffffff;
-  --text: #1a1a2e;
-  --text-secondary: #6b7280;
-  --text-muted: #9ca3af;
-  --border: #e5e7eb;
-  --border-light: #f3f4f6;
+  --bg: #FAF9F6;
+  --surface: #FFFFFF;
+  --text: #18181B;
+  --text-secondary: #71717A;
+  --text-muted: #A1A1AA;
+  --border: #E7E5E4;
+  --border-light: #F5ECE8;
 
-  --gold: #c9a84c;
-  --gold-light: #e8d48b;
-  --gold-dark: #a8882e;
-  --gold-bg: rgba(201, 168, 76, 0.08);
+  --gold: #C99A7E;
+  --gold-light: #F5ECE8;
+  --gold-dark: #B76E79;
+  --gold-bg: rgba(201, 154, 126, 0.10);
 
-  --dark: #1a1a2e;
-  --dark-2: #2d2d44;
-  --dark-3: #3d3d54;
+  --dark: #18181B;
+  --dark-2: #27272A;
+  --dark-3: #3F3F46;
 
-  --success: #059669;
+  --success: #25D366;
   --error: #dc2626;
 
   /* --- Spacing --- */

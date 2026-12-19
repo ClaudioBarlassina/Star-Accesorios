@@ -1,197 +1,137 @@
-﻿import { getProducts } from "../api/products.api"
-import { useState, useEffect, useRef } from "react"
-import LayoutShop from "../components/layoudShopLogM/LayoutShop"
-import useStore, { stockEfectivo } from "../store/useStore"
-import Carousel from "../components/CarouselBigSwiper/Carousel"
-import CategorySlider from "../components/CarouselCategoriasT/CategorySliderT"
-import Paginacion from "../components/PaginacionButon/Paginacion.jsx"
+﻿import { useEffect, useMemo, useState } from 'react'
+import { getProducts } from '../api/products.api'
+import useStore, { stockEfectivo } from '../store/useStore'
+import { useShopUI } from '../context/ShopUIContext.jsx'
+import ShopShell from '../components/Shell/ShopShell.jsx'
+import CategoryRail from '../components/Shop/CategoryRail.jsx'
+import ProductCard from '../components/Shop/ProductCard.jsx'
 
-import anillo from "../components/CarouselCategoriasT/img/anillos.avif"
-import aros from "../components/CarouselCategoriasT/img/Aros.webp"
-import pulseras from "../components/CarouselCategoriasT/img/pulseras.avif"
-import brazalete from "../components/CarouselCategoriasT/img/Brazalete.png"
-import colgantes from "../components/CarouselCategoriasT/img/colgantes.jpg"
-import cadenas from "../components/CarouselCategoriasT/img/cadenas.webp"
-import tobillera from "../components/CarouselCategoriasT/img/tobilleras.webp"
-import cuidadoFacial from "../components/CarouselCategoriasT/img/cuidado facial.webp"
-import cabello from "../components/CarouselCategoriasT/img/cabellos.webp"
+const POR_PAGINA = 12
 
-import GridCuadricula from "../components/Grid-Cuadricula/Grid"
-import CardSW from "../components/Card1-EcomSW/CardSW"
-import Filtros from "../components/FiltroAutomatico/FiltroAut"
-import { FILTROS_CATEGORIA } from "../config/categories"
-import { useNavigate } from "react-router-dom"
+const textoProducto = (p) =>
+  [p.nombre, p.categoria, p.subcategoria, ...(p.variantes || []).map((v) => v.nombre || v.color || '')]
+    .filter(Boolean).join(' ').toLowerCase()
 
-const Home = () => {
-  const navigate = useNavigate()
-  const carrito = useStore((s) => s.Carrito)
-  const incr = useStore((s) => s.addAumentar)
-  const decr = useStore((s) => s.addDisminuir)
-  const remov = useStore((s) => s.addEliminar)
-  const addCarrito = useStore((s) => s.addCarrito)
-  const productosVersion = useStore((s) => s.productosVersion)
-  const sincronizarStock = useStore((s) => s.sincronizarStock)
+const coincideMaterial = (p, material) => {
+  if (!material) return true
+  const texto = textoProducto(p)
+  if (material.startsWith('Acero Quirúrgico')) return /quir[uú]rg|plata|platead/.test(texto)
+  if (material === 'Dorado') return /dorad|gold/.test(texto)
+  if (material === 'Plateado') return /plata|platead|silver/.test(texto)
+  return true
+}
 
-  const [cartOpen, setCartOpen] = useState(false)
-  const [products, setProducts] = useState([])
-  const [onSearch, setOnSearch] = useState("")
-  const [btnCateg, setBtnCateg] = useState("")
-  const [pag, setPag] = useState({})
-  const [es, setes] = useState(1)
-  const [todosMezclados, setTodosMezclados] = useState([])
-  const [cargadosEn, setCargadosEn] = useState(null)
-  const POR_PAGINA = 10
-  const inicioCatalogo = useRef(null)
-
-  const [valores, setvalores] = useState({
-    category: "",
-    subcategory: "",
-  })
-
-  const shuffle = (arr) => {
-    for (let i = arr.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1))
-      ;[arr[i], arr[j]] = [arr[j], arr[i]]
-    }
-    return arr
-  }
-
-  useEffect(() => {
-    const sinFiltro = !valores.category && !valores.subcategory && !onSearch && !btnCateg
-
-    if (sinFiltro) {
-      if (todosMezclados.length === 0 || cargadosEn !== productosVersion) {
-        getProducts({ limit: 100000 })
-          .then((res) => {
-            const prods = res.data.products || res.data
-            setTodosMezclados(shuffle([...prods]))
-            setCargadosEn(productosVersion)
-            sincronizarStock(prods)
-          })
-          .catch((err) => console.error("Error al cargar productos:", err))
-      }
-    } else {
-      setTodosMezclados([])
-      getProducts({
-        category: valores.category,
-        subcategory: valores.subcategory || btnCateg?.name,
-        search: onSearch,
-        page: es,
-      })
-        .then((res) => {
-          const prods = res.data.products || res.data
-          setProducts(prods)
-          setPag(res.data)
-          sincronizarStock(prods)
-        })
-        .catch((err) => console.error("Error al cargar productos:", err))
-    }
-  }, [valores, es, onSearch, btnCateg, todosMezclados.length, productosVersion, sincronizarStock, cargadosEn])
-
-  useEffect(() => {
-    if (todosMezclados.length) {
-      setProducts(todosMezclados.slice((es - 1) * POR_PAGINA, es * POR_PAGINA))
-      setPag({
-        total: todosMezclados.length,
-        pages: Math.ceil(todosMezclados.length / POR_PAGINA),
-        page: es,
-      })
-    }
-  }, [todosMezclados, es])
-
-  useEffect(() => {
-    if (es === 1) return
-    const navbar = document.querySelector("header")
-    const offset = (navbar?.getBoundingClientRect().height ?? 0) + 16
-    const top = inicioCatalogo.current.getBoundingClientRect().top + window.scrollY - offset
-    window.scrollTo({ top, behavior: "smooth" })
-  }, [es])
-
-  const tieneVariantes = (p) => Array.isArray(p?.variantes) && p.variantes.length > 0
-
-  const handler = (product) => {
-    if (tieneVariantes(product)) {
-      navigate(`/product/${product._id}`)
-      return
-    }
-    addCarrito(product)
-    setCartOpen(true)
-  }
-  const handlerFinalizar = () => {
-    navigate("/order")
-  }
-
+function Hero() {
+  const { resetFilters } = useShopUI()
   return (
-    <div>
-      <LayoutShop
-        prod={carrito}
-        incr={incr}
-        decr={decr}
-        remov={remov}
-        onSearch={(v) => {
-          setOnSearch(v)
-          setes(1)
-        }}
-        cartOpen={cartOpen}
-        setCartOpen={setCartOpen}
-        EnlaseFinalizar={handlerFinalizar}
-      >
-        <div className="carousel">
-          <Carousel />
-        </div>
-        <CategorySlider
-          categories={[
-            { name: "Anillos", image: anillo },
-            { name: "Aros", image: aros },
-            { name: "Pulseras", image: pulseras },
-            { name: "Brazalete", image: brazalete },
-            { name: "Colgantes", image: colgantes },
-            { name: "Cadenas", image: cadenas },
-            { name: "Tobilleras", image: tobillera },
-            { name: "Cuidado Facial", image: cuidadoFacial },
-            { name: "Cabello", image: cabello },
-          ]}
-          onSelect={(cat) => {
-            setBtnCateg(cat)
-            setvalores({ category: "", subcategory: "" })
-            setes(1)
-          }}
-        />
-        <div className="filtros" ref={inicioCatalogo}>
-          <h3 className="sectionTitle">Productos</h3>
-          <Filtros
-            filters={FILTROS_CATEGORIA}
-            onChange={(newValores) => {
-              setvalores(newValores)
-              setBtnCateg(null)
-              setes(1)
-            }}
-          ></Filtros>
-        </div>
-
-        <GridCuadricula minWidth={170} gap={15}>
-          {products.map((item) => (
-            <CardSW
-              id={item._id}
-              key={item._id}
-              title={item.nombre}
-              price={item.precio}
-              stock={stockEfectivo(item)}
-              images={item.images}
-              onClick={() => navigate(`/product/${item._id}`)}
-              action={
-                <button className="addToCartBtn" onClick={() => handler(item)}>
-                  {tieneVariantes(item) ? "Elegir talle" : "Agregar al carrito"}
-                </button>
-              }
-            ></CardSW>
-          ))}
-        </GridCuadricula>
-
-        <Paginacion totalPaginas={pag.pages} pagina={pag.page} handler={setes}></Paginacion>
-      </LayoutShop>
-    </div>
+    <section className="relative mt-6 overflow-hidden rounded-[24px] bg-gradient-to-br from-blush via-[#fbf5f1] to-white px-6 py-10 sm:px-12 sm:py-14">
+      <div className="absolute -right-8 -top-10 font-display text-[180px] leading-none text-white/70 select-none">✦</div>
+      <div className="relative max-w-md">
+        <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.3em] text-champagne">Nueva colección</p>
+        <h1 className="font-display text-3xl leading-[1.1] text-carbon sm:text-5xl">Acero quirúrgico,<br /><em className="text-rose">brillo que dura.</em></h1>
+        <p className="mt-4 max-w-sm text-xs leading-relaxed text-zinc-500 sm:text-sm">
+          Piezas pensadas para todos los días. Elegí tus variantes y coordiná tu pedido directamente por WhatsApp.
+        </p>
+        <button
+          onClick={() => { resetFilters(); document.getElementById('catalogo')?.scrollIntoView({ behavior: 'smooth' }) }}
+          className="mt-6 rounded-full bg-carbon px-6 py-3 text-xs font-bold text-white transition hover:bg-zinc-700"
+        >
+          Descubrir la colección
+        </button>
+      </div>
+    </section>
   )
 }
 
-export default Home
+export default function Home() {
+  const { search, filters } = useShopUI()
+  const productosVersion = useStore((s) => s.productosVersion)
+  const sincronizarStock = useStore((s) => s.sincronizarStock)
+  const [productos, setProductos] = useState([])
+  const [cargando, setCargando] = useState(true)
+  const [error, setError] = useState('')
+  const [visibles, setVisibles] = useState(POR_PAGINA)
+
+  useEffect(() => {
+    let activo = true
+    setCargando(true)
+    getProducts({ limit: 100000 })
+      .then((res) => {
+        if (!activo) return
+        const lista = res.data?.products || res.data || []
+        setProductos(lista)
+        sincronizarStock(lista)
+        setError('')
+      })
+      .catch(() => activo && setError('No pudimos cargar el catálogo. Intentá nuevamente en unos minutos.'))
+      .finally(() => activo && setCargando(false))
+    return () => { activo = false }
+  }, [productosVersion, sincronizarStock])
+
+  useEffect(() => { setVisibles(POR_PAGINA) }, [search, filters])
+
+  const filtrados = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return productos.filter((p) => {
+      if (q && !textoProducto(p).includes(q)) return false
+      if (filters.category && p.categoria !== filters.category) return false
+      if (filters.subcategory && p.subcategoria !== filters.subcategory) return false
+      if (!coincideMaterial(p, filters.material)) return false
+      if (filters.maxPrice && (Number(p.precio) || 0) > Number(filters.maxPrice)) return false
+      if (filters.onlyStock && (Number(stockEfectivo(p)) || 0) <= 0) return false
+      return true
+    })
+  }, [productos, search, filters])
+
+  return (
+    <ShopShell>
+      <Hero />
+      <CategoryRail />
+
+      <section id="catalogo" className="mt-10 scroll-mt-36">
+        <div className="mb-5 flex items-end justify-between border-b border-linea pb-4">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-champagne">La selección</p>
+            <h2 className="mt-1 font-display text-2xl font-bold text-carbon sm:text-3xl">Productos</h2>
+          </div>
+          <span className="text-[11px] text-zinc-500">{filtrados.length} {filtrados.length === 1 ? 'pieza' : 'piezas'}</span>
+        </div>
+
+        {error && <p className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>}
+        {cargando && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="aspect-[3/4] animate-pulse rounded-2xl bg-white" />)}</div>}
+
+        {!cargando && !error && (
+          <>
+            {filtrados.length === 0 ? (
+              <div className="rounded-2xl border border-linea bg-white py-16 text-center">
+                <p className="font-display text-xl text-carbon">No hay piezas con esos filtros</p>
+                <p className="mt-1 text-xs text-zinc-500">Probá con otra categoría o quitá algún filtro.</p>
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+                  {filtrados.slice(0, visibles).map((p) => <ProductCard key={p._id} producto={p} />)}
+                </div>
+                {visibles < filtrados.length && (
+                  <div className="mt-8 flex justify-center">
+                    <button
+                      onClick={() => setVisibles((v) => v + POR_PAGINA)}
+                      className="rounded-full border border-carbon px-8 py-3 text-xs font-bold uppercase tracking-wider text-carbon transition hover:bg-carbon hover:text-white"
+                    >
+                      Ver más
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </>
+        )}
+      </section>
+
+      <footer className="mt-16 border-t border-linea py-8 text-center">
+        <p className="font-display text-xl text-carbon">Star <span className="text-champagne">✦</span></p>
+        <p className="mt-1 text-[11px] text-zinc-500">Bijouterie en acero quirúrgico · Pedidos por WhatsApp</p>
+      </footer>
+    </ShopShell>
+  )
+}

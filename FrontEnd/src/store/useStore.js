@@ -19,6 +19,7 @@ const useStore = create(
     persist(
       (set, get) => ({
         Carrito: [],
+        pedidoDirecto: [],
         Pedidos: [],
         user: null,
         loadingPedido: false,
@@ -30,8 +31,48 @@ const useStore = create(
 
         logout: async () => {
           await signOut(auth)
-          set({ user: null, Carrito: [] })
+          set({ user: null, Carrito: [], pedidoDirecto: [] })
         },
+
+        // "Pedir solo esto": arma una reserva de un solo producto sin tocar el carrito.
+        pedirSoloEsto: (producto, variante = '', cantidad = 1) => {
+          const variantes = Array.isArray(producto?.variantes) ? producto.variantes : []
+          const vObj = variantes.find((v) => (v.nombre || v.color) === variante)
+          const limite = variantes.length > 0
+            ? (vObj ? Number(vObj.stock) || 0 : stockEfectivo(producto))
+            : producto?.stock
+          const cant = Math.max(1, Number(cantidad) || 1)
+          if (limite !== undefined && limite !== null && cant > limite) return false
+          const item = {
+            ...producto,
+            variante: variante || '',
+            carritoId: getCarritoId({ ...producto, variante }),
+            limiteStock: limite,
+            cantidad: cant,
+          }
+          set({ pedidoDirecto: [item] })
+          return true
+        },
+
+        limpiarPedidoDirecto: () => set({ pedidoDirecto: [] }),
+
+        // Edición común para el carrito y para un "pedir solo esto".
+        cambiarCantidadPedido: (carritoId, delta) =>
+          set((state) => {
+            const actualizar = (lista) => lista.map((item) => {
+              if (getCarritoId(item) !== carritoId) return item
+              const limite = item.limiteStock
+              const max = limite === undefined || limite === null ? Infinity : Number(limite)
+              return { ...item, cantidad: Math.max(1, Math.min(item.cantidad + delta, max)) }
+            })
+            return { Carrito: actualizar(state.Carrito), pedidoDirecto: actualizar(state.pedidoDirecto) }
+          }),
+
+        quitarDelPedido: (carritoId) =>
+          set((state) => ({
+            Carrito: state.Carrito.filter((item) => getCarritoId(item) !== carritoId),
+            pedidoDirecto: state.pedidoDirecto.filter((item) => getCarritoId(item) !== carritoId),
+          })),
 
         addCarrito: (producto) =>
           set((state) => {
@@ -116,8 +157,9 @@ const useStore = create(
 
         // Crea pedido en backend (reserva stock) y devuelve datos para WhatsApp.
         crearPedidoWhatsApp: async (payload = {}) => {
-          const carrito = get().Carrito;
-          if (!carrito || carrito.length === 0) return { ok: false, error: "El carrito está vacío" };
+          const directo = get().pedidoDirecto?.length ? get().pedidoDirecto : null;
+          const items = directo || get().Carrito;
+          if (!items || items.length === 0) return { ok: false, error: "No hay productos en el pedido" };
 
           set({ loadingPedido: true, errorPedido: null });
           try {
@@ -126,7 +168,7 @@ const useStore = create(
               entrega: payload.entrega || "",
               pago: payload.pago || "A coordinar por WhatsApp",
               origen: "whatsapp",
-              productos: carrito.map((item) => ({
+              productos: items.map((item) => ({
                 _id: item._id,
                 nombre: item.nombre,
                 variante: item.variante || "",
@@ -142,7 +184,8 @@ const useStore = create(
 
             set((state) => ({
               Pedidos: [...state.Pedidos, pedidoCreado],
-              Carrito: [],
+              Carrito: directo ? state.Carrito : [],
+              pedidoDirecto: [],
               loadingPedido: false,
               ultimoPedido: pedidoCreado,
               productosVersion: state.productosVersion + 1,
@@ -188,6 +231,7 @@ const useStore = create(
         name: "StorePersist",
         partialize: (state) => ({
           Carrito: state.Carrito,
+          pedidoDirecto: state.pedidoDirecto,
           Pedidos: state.Pedidos,
         }),
       }

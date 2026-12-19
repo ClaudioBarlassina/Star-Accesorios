@@ -18,7 +18,10 @@ const generarCodigo = async () => {
 
 const construirMensajeWhatsApp = (pedido) => {
   const lineas = [];
-  lineas.push(`Hola! Quiero confirmar mi pedido ${pedido.codigo}`);
+  const nombre = String(pedido.cliente?.nombre || "").trim();
+  lineas.push(nombre
+    ? `Hola! Soy ${nombre}. Quiero confirmar mi pedido ${pedido.codigo}`
+    : `Hola! Quiero confirmar mi pedido ${pedido.codigo}`);
   lineas.push("");
   lineas.push("Detalle:");
   for (const item of pedido.productos) {
@@ -30,7 +33,8 @@ const construirMensajeWhatsApp = (pedido) => {
   if (pedido.cliente?.nombre || pedido.cliente?.apellido) {
     lineas.push(`Cliente: ${[pedido.cliente?.nombre, pedido.cliente?.apellido].filter(Boolean).join(" ")}`.trim());
   }
-  if (pedido.entrega) lineas.push(`Entrega: ${pedido.entrega}`);
+  const entregaDetalle = [pedido.entrega, pedido.cliente?.localidad].filter(Boolean).join(" · ");
+  if (entregaDetalle) lineas.push(`Entrega: ${entregaDetalle}`);
   if (pedido.pago) lineas.push(`Pago: ${pedido.pago}`);
   lineas.push("");
   lineas.push("Quedo atento/a a la confirmacion. Gracias!");
@@ -239,6 +243,7 @@ export const crearPedidoService = async (data) => {
         email: data?.cliente?.email || "",
         telefono: data?.cliente?.telefono || "",
         direccion: data?.cliente?.direccion || "",
+        localidad: data?.cliente?.localidad || "",
       },
       productos: productosLimpios,
       entrega: data?.entrega || "",

@@ -1,12 +1,13 @@
 {
-  "name": "Star Accesorios - Tienda Online",
+  "name": "Star Accesorios",
   "short_name": "Star Accesorios",
-  "description": "Estilo y calidad. Descubre accesorios únicos en Star Accesorios.",
+  "description": "Bijouterie en acero quirúrgico, accesorios y cosmética. Pedidos por WhatsApp.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#863bff",
   "orientation": "portrait-primary",
+  "background_color": "#FAF9F6",
+  "theme_color": "#FAF9F6",
   "icons": [
     {
       "src": "/icon-192.png",
@@ -19,6 +20,18 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

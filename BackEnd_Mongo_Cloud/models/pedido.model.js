@@ -23,6 +23,7 @@ const PedidoSchema = new mongoose.Schema(
       email: { type: String, default: "" },
       telefono: { type: String, default: "" },
       direccion: { type: String, default: "" },
+      localidad: { type: String, default: "" },
     },
     productos: [pedidoProductoSchema],
     entrega: { type: String, default: "" },
