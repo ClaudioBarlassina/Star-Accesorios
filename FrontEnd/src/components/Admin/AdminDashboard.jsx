@@ -27,6 +27,9 @@ const s = {
 }
 
 const ESTADOS = ["pendiente", "procesando", "enviado", "entregado", "confirmado", "cancelado", "expirado"]
+const MAX_CAROUSEL_FILES = 15
+const MAX_CAROUSEL_FILE_SIZE = 15 * 1024 * 1024
+const CAROUSEL_IMAGE_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp", "image/avif", "image/gif", "image/heic", "image/heif"]
 const ESTADO_COLORS = {
   pendiente: { bg: "#fff3cd", fg: "#856404" },
   procesando: { bg: "#cce5ff", fg: "#004085" },
@@ -255,7 +258,23 @@ function ProductForm({ product, onSave, onClose }) {
 
   const addFiles = (e) => {
     const files = Array.from(e.target.files || [])
-    const next = files.map((file) => {
+    const remaining = MAX_CAROUSEL_FILES - newFiles.length
+    const validFiles = files.filter((file) => {
+      if (!CAROUSEL_IMAGE_TYPES.includes(file.type.toLowerCase())) {
+        toast("error", `"${file.name}" no es un formato de imagen compatible`)
+        return false
+      }
+      if (file.size > MAX_CAROUSEL_FILE_SIZE) {
+        toast("error", `"${file.name}" supera el límite de 15 MB`)
+        return false
+      }
+      return true
+    })
+    const acceptedFiles = validFiles.slice(0, remaining)
+    if (validFiles.length > remaining) {
+      toast("error", `Podés subir hasta ${MAX_CAROUSEL_FILES} imágenes por vez`)
+    }
+    const next = acceptedFiles.map((file) => {
       const preview = URL.createObjectURL(file)
       previewUrlsRef.current.push(preview)
       return { file, preview }
@@ -528,16 +547,19 @@ function CarouselTab({ toast }) {
     try {
       const fd = new FormData()
       newFiles.forEach(({ file }) => fd.append("images", file))
-      await uploadCarouselImages(fd)
+      const { data } = await uploadCarouselImages(fd)
+      if (!Array.isArray(data)) {
+        throw new Error("El servidor no devolvió la lista de imágenes actualizada")
+      }
+      setImages(data)
       toast("success", "Imágenes subidas al carrusel")
       newFiles.forEach(({ preview }) => {
         URL.revokeObjectURL(preview)
         previewUrlsRef.current = previewUrlsRef.current.filter((u) => u !== preview)
       })
       setNewFiles([])
-      load()
-    } catch {
-      toast("error", "Error al subir imágenes")
+    } catch (error) {
+      toast("error", error.response?.data?.error || error.message || "No se pudieron subir las imágenes")
     } finally {
       setUploading(false)
     }
@@ -567,7 +589,17 @@ function CarouselTab({ toast }) {
           {loading ? "" : `${images.length} imagen(es) en el carrusel principal`}
         </p>
         <div className={styles.carouselActions}>
-          <input type="file" multiple accept="image/*" onChange={addFiles} style={{ fontFamily: "var(--body)", fontSize: "13px" }} />
+          <label className={styles.carouselFilePicker}>
+            <span>Elegir imágenes</span>
+            <input
+              type="file"
+              multiple
+              accept=".jpg,.jpeg,.png,.webp,.avif,.gif,.heic,.heif,image/jpeg,image/png,image/webp,image/avif,image/gif,image/heic,image/heif"
+              onChange={addFiles}
+              disabled={uploading || newFiles.length >= MAX_CAROUSEL_FILES}
+              aria-label="Elegir imágenes para el carrusel"
+            />
+          </label>
           <button
             onClick={handleUpload}
             disabled={uploading || newFiles.length === 0}
@@ -577,6 +609,7 @@ function CarouselTab({ toast }) {
           </button>
         </div>
       </div>
+      <p className={styles.carouselHint}>JPG, PNG, WebP, AVIF, GIF o HEIC · máximo 15 MB por imagen y 15 por carga.</p>
 
       {loading ? (
         <div style={{ padding: "24px 0" }}>

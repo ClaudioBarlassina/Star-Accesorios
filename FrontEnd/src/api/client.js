@@ -21,6 +21,7 @@ export const createClient = (path) => {
     const isAdminApi =
       path.startsWith("/api/admin") ||
       path.startsWith("/api/pedidos") ||
+      (path.startsWith("/api/carousel") && ["post", "delete"].includes((config.method || "").toLowerCase())) ||
       (path.startsWith("/api/products") && ["post", "put", "patch", "delete"].includes((config.method || "").toLowerCase()));
 
     // Priorizar sesión Firebase (admin Google). Fallback: token por contraseña.
@@ -31,7 +32,7 @@ export const createClient = (path) => {
       return config;
     }
 
-    if (adminToken && (isAdminApi || true)) {
+    if (adminToken && isAdminApi) {
       config.headers.Authorization = `Bearer ${adminToken}`;
     }
     return config;
