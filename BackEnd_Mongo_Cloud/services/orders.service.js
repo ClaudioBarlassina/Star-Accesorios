@@ -294,41 +294,40 @@ export const getPedidoByIdService = async (id) => {
   return await Pedido.findById(id);
 };
 
-export const confirmarPedidoService = async (id) => {
+// El stock ya se descontó al crear el pedido; "finalizar" solo cierra la reserva
+// para que nunca quede apartado indefinidamente. estadoFinal permite que
+// procesando/enviado/entregado también cuenten como venta confirmada.
+const finalizarPedidoService = async (id, estadoFinal = "confirmado") => {
   const pedido = await Pedido.findById(id);
   if (!pedido) throw errorNegocio("Pedido no encontrado", "PEDIDO_NO_ENCONTRADO", { status: 404 });
-  if (pedido.estado === "confirmado" || pedido.estado === "entregado") return pedido;
-
-  if (pedido.estado === "pendiente") {
-    if (pedido.expiresAt && pedido.expiresAt <= new Date()) {
-      await expirarPedidoPorId(id);
-      throw errorNegocio("La reserva del pedido expiro. El stock fue liberado.", "PEDIDO_EXPIRADO");
-    }
-    pedido.estado = "confirmado";
-    pedido.confirmedAt = new Date();
-    pedido.expiresAt = null;
-    await pedido.save();
-    return pedido;
-  }
 
   if (pedido.estado === "cancelado" || pedido.estado === "expirado") {
     throw errorNegocio(`No se puede confirmar un pedido ${pedido.estado}`, "ESTADO_INVALIDO");
   }
 
-  // legacy states (procesando/enviado): allow promote to confirmado
-  pedido.estado = "confirmado";
+  if (pedido.estado === "pendiente" && pedido.expiresAt && pedido.expiresAt <= new Date()) {
+    await expirarPedidoPorId(id);
+    throw errorNegocio("La reserva del pedido expiro. El stock fue liberado.", "PEDIDO_EXPIRADO");
+  }
+
+  pedido.estado = estadoFinal;
   pedido.confirmedAt = pedido.confirmedAt || new Date();
+  pedido.expiresAt = null;
   await pedido.save();
   return pedido;
 };
+
+export const confirmarPedidoService = (id) => finalizarPedidoService(id);
 
 export const cancelarPedidoService = async (id) => {
   const pedido = await Pedido.findById(id);
   if (!pedido) throw errorNegocio("Pedido no encontrado", "PEDIDO_NO_ENCONTRADO", { status: 404 });
   if (pedido.estado === "cancelado" || pedido.estado === "expirado") return pedido;
 
-  if (pedido.estado === "confirmado" || pedido.estado === "entregado") {
-    throw errorNegocio("No se puede cancelar un pedido ya confirmado desde este endpoint", "ESTADO_INVALIDO");
+  // Estos estados ya descontaron el stock de forma definitiva: cancelarlos
+  // desde acá dejaría el producto descartado sin devolución.
+  if (["confirmado", "entregado", "procesando", "enviado"].includes(pedido.estado)) {
+    throw errorNegocio(`No se puede cancelar un pedido ${pedido.estado}: el stock ya fue descontado`, "ESTADO_INVALIDO");
   }
 
   if (pedido.estado === "pendiente") {
@@ -349,31 +348,18 @@ export const cancelarPedidoService = async (id) => {
     return claimed;
   }
 
-  // legacy states (procesando/enviado) - no stock reservation tracked; just mark canceled
-  pedido.estado = "cancelado";
-  pedido.cancelledAt = new Date();
-  await pedido.save();
-  return pedido;
+  throw errorNegocio(`No se puede cancelar un pedido ${pedido.estado}`, "ESTADO_INVALIDO");
 };
 
 export const updatePedidoEstadoService = async (id, estado) => {
-  const estadosValidos = ["pendiente", "procesando", "enviado", "entregado", "confirmado", "cancelado", "expirado"];
+  const estadosFinales = ["confirmado", "procesando", "enviado", "entregado"];
+  const estadosValidos = ["pendiente", ...estadosFinales, "cancelado", "expirado"];
   if (!estadosValidos.includes(estado)) {
     throw errorNegocio(`Estado invalido. Validos: ${estadosValidos.join(", ")}`, "ESTADO_INVALIDO");
   }
-
-  if (estado === "confirmado") return confirmarPedidoService(id);
+  if (estadosFinales.includes(estado)) return finalizarPedidoService(id, estado);
   if (estado === "cancelado") return cancelarPedidoService(id);
-
-  const pedido = await Pedido.findById(id);
-  if (!pedido) throw errorNegocio("Pedido no encontrado", "PEDIDO_NO_ENCONTRADO", { status: 404 });
-
-  // Don't allow moving an actively reserved pending order to shipped states without confirming;
-  // but keep flexibility for legacy/admin.
-  pedido.estado = estado;
-  if (estado === "entregado") pedido.confirmedAt = pedido.confirmedAt || new Date();
-  await pedido.save();
-  return pedido;
+  throw errorNegocio("Usa /confirm, /cancel o /expire para gestionar la reserva de stock", "ESTADO_INVALIDO");
 };
 
 export const getMisPedidosService = async (userId) => {

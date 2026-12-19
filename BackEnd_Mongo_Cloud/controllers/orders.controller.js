@@ -4,6 +4,7 @@
   getPedidoByIdService,
   confirmarPedidoService,
   cancelarPedidoService,
+  updatePedidoEstadoService,
   expirarPedidosVencidos,
   getMisPedidosService,
 } from "../services/orders.service.js";
@@ -80,15 +81,14 @@ export const expirarPedidos = async (_req, res) => {
   }
 };
 
-// Compat: endpoint viejo de cambio de estado
+// Compat: endpoint viejo de cambio de estado (ahora cierra la reserva igual que /confirm)
 export const updatePedidoEstado = async (req, res) => {
   try {
-    const { estado } = req.body;
-    if (estado === "confirmado") return confirmarPedido(req, res);
-    if (estado === "cancelado") return cancelarPedido(req, res);
-    return res.status(400).json({ error: "Usa /confirm o /cancel para pedidos con reserva de stock." });
+    const pedido = await updatePedidoEstadoService(req.params.id, req.body?.estado);
+    res.json(pedido);
   } catch (error) {
-    res.status(400).json({ error: error.message });
+    const { status, body } = mapPedidoError(error);
+    res.status(status).json(body);
   }
 };
 

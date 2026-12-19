@@ -66,9 +66,9 @@ const fmtFecha = (d) => {
   return dt.toLocaleString("es-AR")
 }
 
-const tiempoRestante = (expiresAt) => {
+const tiempoRestante = (expiresAt, ahora) => {
   if (!expiresAt) return null
-  const ms = new Date(expiresAt).getTime() - Date.now()
+  const ms = new Date(expiresAt).getTime() - ahora
   if (ms <= 0) return "Expirada"
   const min = Math.floor(ms / 60000)
   const seg = Math.floor((ms % 60000) / 1000)
@@ -100,14 +100,14 @@ function Toast({ toast, onClose }) {
   )
 }
 
-function ConfirmDialog({ text, onConfirm, onCancel }) {
+function ConfirmDialog({ text, onConfirm, onCancel, confirmLabel = "Confirmar", cancelLabel = "Cancelar" }) {
   return (
     <div style={s.overlay} onClick={onCancel}>
       <div className={styles.confirmBox} onClick={(e) => e.stopPropagation()}>
         <p style={{ fontFamily: "var(--body)", fontSize: "15px", margin: 0 }}>{text}</p>
         <div className={styles.confirmActions}>
-          <button onClick={onCancel} style={{ ...s.btn, background: "var(--border-light)", color: "var(--text)" }}>Cancelar</button>
-          <button onClick={onConfirm} style={{ ...s.btn, background: "#dc2626", color: "white" }}>Confirmar</button>
+          <button onClick={onCancel} style={{ ...s.btn, background: "var(--border-light)", color: "var(--text)" }}>{cancelLabel}</button>
+          <button onClick={onConfirm} style={{ ...s.btn, background: "#dc2626", color: "white" }}>{confirmLabel}</button>
         </div>
       </div>
     </div>
@@ -145,10 +145,18 @@ function StatCard({ label, value, sub, color }) {  return (
 
 // Editor rápido de stock (también lo usa el flujo de reservas por WhatsApp)
 function StockEditor({ product, onSaved, toast }) {
-  const variantes = Array.isArray(product.variantes) ? product.variantes : []
   const [stock, setStock] = useState(product.stock ?? 0)
-  const [rows, setRows] = useState(variantes.map((v) => ({ nombre: v.nombre || v.color || "", stock: v.stock ?? 0 })))
+  const [rows, setRows] = useState(() =>
+    (Array.isArray(product.variantes) ? product.variantes : []).map((v) => ({ nombre: v.nombre || v.color || "", stock: v.stock ?? 0 }))
+  )
   const [saving, setSaving] = useState(false)
+
+  // Después de guardar, el producto llega con datos nuevos: refresca los inputs.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setStock(product.stock ?? 0)
+    setRows((Array.isArray(product.variantes) ? product.variantes : []).map((v) => ({ nombre: v.nombre || v.color || "", stock: v.stock ?? 0 })))
+  }, [product])
 
   const save = async () => {
     setSaving(true)
@@ -611,8 +619,15 @@ function CarouselTab({ toast }) {
 function OrderCard({ order, onEstadoChange, onConfirm, onCancel }) {
   const [expanded, setExpanded] = useState(false)
   const [updating, setUpdating] = useState(false)
+  const [now, setNow] = useState(() => Date.now())
   const colors = ESTADO_COLORS[order.estado] || ESTADO_COLORS.pendiente
-  const restante = order.estado === "pendiente" ? tiempoRestante(order.expiresAt) : null
+  const restante = order.estado === "pendiente" ? tiempoRestante(order.expiresAt, now) : null
+
+  useEffect(() => {
+    if (order.estado !== "pendiente" || !order.expiresAt) return
+    const id = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(id)
+  }, [order.estado, order.expiresAt])
 
   const handleEstado = async (e) => {
     const nuevo = e.target.value
@@ -1137,6 +1152,7 @@ export default function AdminDashboard() {
   const firstLoadDoneRef = useRef(false)
 
   const isAdmin = !!user?.email && ADMIN_EMAILS.map((e) => e.toLowerCase()).includes(user.email.toLowerCase())
+  const puedeCargar = authReady && isAdmin
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (u) => { setUser(u); setAuthReady(true) })
@@ -1200,24 +1216,25 @@ export default function AdminDashboard() {
   }, [toast])
 
   useEffect(() => {
+    if (!puedeCargar) return
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadOrders()
-  }, [loadOrders])
+  }, [puedeCargar, loadOrders])
 
   useEffect(() => {
+    if (!puedeCargar) return
     const id = window.setInterval(() => {
       if (document.visibilityState === "hidden") return
       pollOrders()
     }, 25000)
     return () => window.clearInterval(id)
-  }, [pollOrders])
+  }, [puedeCargar, pollOrders])
 
   useEffect(() => {
-    if (tab === "resumen") {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      loadResumenProducts()
-    }
-  }, [tab, loadResumenProducts])
+    if (!puedeCargar || tab !== "resumen") return
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadResumenProducts()
+  }, [puedeCargar, tab, loadResumenProducts])
 
   const handleDelete = async (p) => {
     setConfirm({
@@ -1248,15 +1265,22 @@ export default function AdminDashboard() {
     }
   }
 
-  const handleCancel = async (id) => {
-    if (!window.confirm("¿Cancelar este pedido y liberar el stock reservado?")) return
-    try {
-      await cancelarPedido(id)
-      toast("success", "Pedido cancelado. Stock liberado.")
-      await recargarPedidosYStock()
-    } catch (e) {
-      toast("error", e.response?.data?.error || "No se pudo cancelar el pedido")
-    }
+  const handleCancel = (id) => {
+    setConfirm({
+      text: "¿Cancelar este pedido y liberar el stock reservado?",
+      confirmLabel: "Cancelar pedido",
+      cancelLabel: "Volver",
+      action: async () => {
+        setConfirm(null)
+        try {
+          await cancelarPedido(id)
+          toast("success", "Pedido cancelado. Stock liberado.")
+          await recargarPedidosYStock()
+        } catch (e) {
+          toast("error", e.response?.data?.error || "No se pudo cancelar el pedido")
+        }
+      },
+    })
   }
 
   const handleExpirar = async () => {
@@ -1434,6 +1458,8 @@ export default function AdminDashboard() {
       {confirm && (
         <ConfirmDialog
           text={confirm.text}
+          confirmLabel={confirm.confirmLabel}
+          cancelLabel={confirm.cancelLabel}
           onConfirm={confirm.action}
           onCancel={() => setConfirm(null)}
         />

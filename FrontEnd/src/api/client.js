@@ -2,12 +2,16 @@
 import { auth } from "../components/layoudShopLogM/firebase/firebase";
 
 const DEFAULT_API_URL = "https://star-accesorios.onrender.com";
+const DEFAULT_LOCAL_API_URL = "http://localhost:3002";
 
 const normalizeBase = (url) =>
   url.replace(/\/+$/, "").replace(/\/api$/, "");
 
 export const createClient = (path) => {
-  const raw = import.meta.env.VITE_API_URL || DEFAULT_API_URL;
+  const usarLocal = import.meta.env.DEV && import.meta.env.VITE_USE_LOCAL_API === "true";
+  const raw = usarLocal
+    ? (import.meta.env.VITE_LOCAL_API_URL || DEFAULT_LOCAL_API_URL)
+    : (import.meta.env.VITE_API_URL || DEFAULT_API_URL);
   const instance = axios.create({
     baseURL: `${normalizeBase(raw)}${path}`,
   });
