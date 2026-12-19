@@ -28,9 +28,7 @@ function Hero() {
   return (
     <section className="relative mt-4 overflow-hidden rounded-[20px] bg-blush sm:mt-6 sm:rounded-[24px]">
       <Carousel height="clamp(240px, 48vh, 430px)" showNavigation={false} showPagination={false} />
-      <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-carbon/75 via-carbon/25 to-transparent px-5 pb-5 pt-16 text-center text-white sm:px-10 sm:pb-7">
-        <p className="mb-1 text-[9px] font-bold uppercase tracking-[0.28em] text-white/80 sm:text-[11px]">Nueva colección</p>
-        <h1 className="font-display text-2xl leading-tight sm:text-4xl">Acero quirúrgico · Brillo que dura</h1>
+      <div className="absolute inset-x-0 bottom-0 z-10 flex justify-center bg-gradient-to-t from-carbon/75 via-carbon/25 to-transparent px-5 pb-5 pt-16 text-white sm:px-10 sm:pb-7">
         <button
           onClick={() => { resetFilters(); document.getElementById('catalogo')?.scrollIntoView({ behavior: 'smooth' }) }}
           className="mt-3 rounded-full border border-white/80 bg-white px-5 py-2 text-[11px] font-bold text-carbon transition hover:bg-carbon hover:text-white sm:px-6 sm:text-xs"
