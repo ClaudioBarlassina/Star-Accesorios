@@ -1,29 +1,99 @@
 .adminContainer {
   max-width: 1100px;
-  margin: 100px auto 40px;
-  padding: 32px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 32px 32px 48px;
+  background: #FAF9F6;
   font-family: var(--body);
 }
 
 @media (max-width: 768px) {
   .adminContainer {
-    padding: 16px;
-    margin: 80px auto 32px;
+    padding: 18px 16px 32px;
   }
 }
 
 @media (max-width: 425px) {
   .adminContainer {
-    padding: 12px;
-    margin: 70px auto 24px;
+    padding: 12px 12px 24px;
   }
+}
+
+.adminAuth {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: none;
+}
+
+.authCard {
+  width: min(440px, 100%);
+  margin: 24px auto;
+  padding: 28px;
+  border: 1px solid #E7E5E4;
+  border-radius: 24px;
+  background: #FFFFFF;
+  box-shadow: 0 16px 50px rgba(24,24,27,0.08);
+  text-align: center;
+}
+
+.adminBrand {
+  font-family: 'Playfair Display', serif;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1;
+  color: #18181B;
+  letter-spacing: -0.02em;
+}
+
+.adminBrand span {
+  color: #C99A7E;
+  font-size: 16px;
+  vertical-align: 9px;
+  margin-left: 2px;
+}
+
+.authEyebrow,
+.adminKicker {
+  margin: 10px 0 4px;
+  color: #B76E79;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
 }
 
 .adminHeader {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 32px;
+  margin-bottom: 24px;
+  padding: 18px 20px;
+  border: 1px solid #E7E5E4;
+  border-radius: 20px;
+  background: rgba(255,255,255,0.88);
+}
+
+.adminHeading {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.adminHeading .adminBrand {
+  padding-right: 16px;
+  border-right: 1px solid #E7E5E4;
+}
+
+.adminHeading .adminKicker {
+  margin: 0 0 2px;
+}
+
+.adminEmail {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: #71717A;
 }
 
 @media (max-width: 768px) {
@@ -32,12 +102,25 @@
     align-items: flex-start;
     gap: 16px;
   }
+  .adminHeading {
+    width: 100%;
+  }
 }
 
 .headerButtons {
   display: flex;
   gap: 12px;
   align-items: center;
+}
+
+.headerButtons button {
+  min-height: 42px;
+  box-shadow: 0 2px 8px rgba(24,24,27,0.04);
+}
+
+.headerButtons button:hover {
+  transform: translateY(-1px);
+  filter: brightness(0.98);
 }
 
 @media (max-width: 600px) {
@@ -55,7 +138,20 @@
 .adminTabs {
   display: flex;
   gap: 8px;
-  margin-bottom: 24px;
+  margin: 0 0 20px;
+  padding: 6px;
+  border: 1px solid #E7E5E4;
+  border-radius: 999px;
+  background: #FFFFFF;
+}
+
+.adminTabs button {
+  transition: all 180ms ease;
+}
+
+.adminTabs button:hover {
+  background: #F5ECE8;
+  color: #18181B;
 }
 
 @media (max-width: 600px) {

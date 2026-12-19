@@ -14,16 +14,16 @@ import BulkProductForm from "./BulkProductForm"
 import styles from "./AdminDashboard.module.css"
 
 const s = {
-  title: { fontFamily: "var(--heading)", fontSize: "28px", color: "var(--text)", margin: 0 },
-  tab: { padding: "10px 20px", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", background: "var(--surface)", cursor: "pointer", fontFamily: "var(--ui)", fontSize: "14px", fontWeight: 600, transition: "all 200ms ease" },
-  tabActive: { background: "var(--gold)", color: "white", borderColor: "var(--gold)" },
-  card: { background: "var(--surface)", borderRadius: "var(--radius-md)", border: "1px solid var(--border)", padding: "20px", marginBottom: "12px" },
-  badge: { background: "var(--gold-bg)", color: "var(--gold-dark)", padding: "4px 10px", borderRadius: "var(--radius-sm)", fontSize: "12px", fontWeight: 600, fontFamily: "var(--ui)" },
-  btn: { padding: "8px 16px", border: "none", borderRadius: "var(--radius-sm)", fontFamily: "var(--ui)", fontSize: "13px", fontWeight: 600, cursor: "pointer", transition: "all 200ms ease" },
-  input: { width: "100%", padding: "10px 12px", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", fontFamily: "var(--body)", fontSize: "14px", outline: "none", boxSizing: "border-box" },
-  select: { width: "100%", padding: "10px 12px", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", fontFamily: "var(--body)", fontSize: "14px", outline: "none", background: "white", boxSizing: "border-box" },
-  label: { fontFamily: "var(--ui)", fontSize: "13px", fontWeight: 600, color: "var(--text-secondary)", marginBottom: "4px" },
-  overlay: { position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 300 },
+  title: { fontFamily: "var(--heading)", fontSize: "30px", color: "var(--text)", margin: 0, letterSpacing: "-0.02em" },
+  tab: { padding: "10px 16px", border: "1px solid transparent", borderRadius: "999px", background: "transparent", cursor: "pointer", fontFamily: "var(--ui)", fontSize: "13px", fontWeight: 700, transition: "all 180ms ease", whiteSpace: "nowrap" },
+  tabActive: { background: "var(--text)", color: "white", borderColor: "var(--text)", boxShadow: "0 4px 14px rgba(24,24,27,0.12)" },
+  card: { background: "var(--surface)", borderRadius: "16px", border: "1px solid var(--border)", padding: "20px", marginBottom: "12px", boxShadow: "0 3px 18px rgba(24,24,27,0.025)" },
+  badge: { background: "#F5ECE8", color: "#B76E79", padding: "5px 10px", borderRadius: "999px", fontSize: "11px", fontWeight: 700, fontFamily: "var(--ui)" },
+  btn: { padding: "9px 15px", border: "none", borderRadius: "12px", fontFamily: "var(--ui)", fontSize: "13px", fontWeight: 700, cursor: "pointer", transition: "all 180ms ease" },
+  input: { width: "100%", padding: "11px 13px", border: "1px solid var(--border)", borderRadius: "12px", fontFamily: "var(--body)", fontSize: "14px", outline: "none", boxSizing: "border-box", background: "white" },
+  select: { width: "100%", padding: "11px 13px", border: "1px solid var(--border)", borderRadius: "12px", fontFamily: "var(--body)", fontSize: "14px", outline: "none", background: "white", boxSizing: "border-box" },
+  label: { fontFamily: "var(--ui)", fontSize: "12px", fontWeight: 700, color: "var(--text-secondary)", marginBottom: "5px" },
+  overlay: { position: "fixed", inset: 0, background: "rgba(24,24,27,0.42)", backdropFilter: "blur(3px)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 300, padding: "16px" },
 }
 
 const ESTADOS = ["pendiente", "procesando", "enviado", "entregado", "confirmado", "cancelado", "expirado"]
@@ -1339,10 +1339,12 @@ export default function AdminDashboard() {
 
   if (!user) {
     return (
-      <div className={styles.adminContainer}>
+      <div className={`${styles.adminContainer} ${styles.adminAuth}`}>
         <Toast toast={toastMsg} onClose={() => setToastMsg(null)} />
-        <div style={{ maxWidth: 440, margin: "40px auto", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", padding: 24 }}>
-          <h1 style={{ ...s.title, marginBottom: 8 }}>Panel Admin</h1>
+        <div className={styles.authCard}>
+          <div className={styles.adminBrand}>Star <span>✦</span></div>
+          <p className={styles.authEyebrow}>Panel administrativo</p>
+          <h1 style={{ ...s.title, marginBottom: 8 }}>Iniciar sesión</h1>
           <p style={{ marginTop: 0, color: "var(--text-secondary)", fontFamily: "var(--body)", fontSize: 14 }}>
             Ingresá con Google. Solo las cuentas autorizadas pueden gestionar la tienda.
           </p>
@@ -1363,9 +1365,11 @@ export default function AdminDashboard() {
 
   if (!isAdmin) {
     return (
-      <div className={styles.adminContainer}>
+      <div className={`${styles.adminContainer} ${styles.adminAuth}`}>
         <Toast toast={toastMsg} onClose={() => setToastMsg(null)} />
-        <div style={{ maxWidth: 480, margin: "40px auto", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", padding: 24 }}>
+        <div className={styles.authCard}>
+          <div className={styles.adminBrand}>Star <span>✦</span></div>
+          <p className={styles.authEyebrow}>Acceso restringido</p>
           <h1 style={{ ...s.title, marginBottom: 8 }}>Acceso no autorizado</h1>
           <p style={{ marginTop: 0, color: "var(--text-secondary)", fontFamily: "var(--body)", fontSize: 14 }}>
             La cuenta <strong>{user.email}</strong> no tiene permisos de administrador.
@@ -1383,9 +1387,13 @@ export default function AdminDashboard() {
     <div className={styles.adminContainer}>
       <Toast toast={toastMsg} onClose={() => setToastMsg(null)} />
       <div className={styles.adminHeader}>
-        <div>
-          <h1 style={s.title}>Panel de Administración</h1>
-          <p style={{ margin: "6px 0 0", fontSize: 13, color: "var(--text-secondary)", fontFamily: "var(--body)" }}>{user.email}</p>
+        <div className={styles.adminHeading}>
+          <div className={styles.adminBrand}>Star <span>✦</span></div>
+          <div>
+            <p className={styles.adminKicker}>Administración</p>
+            <h1 style={s.title}>Panel de gestión</h1>
+            <p className={styles.adminEmail}>{user.email}</p>
+          </div>
         </div>
         <div className={styles.headerButtons}>
           <button onClick={() => { setShowForm(true); setEditingProduct(null) }} style={{ ...s.btn, background: "var(--gold)", color: "white" }}>
