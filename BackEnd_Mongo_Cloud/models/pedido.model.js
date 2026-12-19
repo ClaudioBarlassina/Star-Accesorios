@@ -30,7 +30,7 @@ const PedidoSchema = new mongoose.Schema(
     total: { type: Number, required: true, min: 0 },
     estado: {
       type: String,
-      enum: ["pendiente", "confirmado", "cancelado", "expirado"],
+      enum: ["pendiente", "procesando", "enviado", "entregado", "confirmado", "cancelado", "expirado"],
       default: "pendiente",
       index: true,
     },

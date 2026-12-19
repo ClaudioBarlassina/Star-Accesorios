@@ -1,6 +1,9 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react"
-import { getProducts, createProduct, updateProduct, deleteProduct } from "../../api/products.api"
-import { getPedidos, updatePedidoEstado } from "../../api/orders.api"
+import { onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut } from "firebase/auth"
+import { auth } from "../layoudShopLogM/firebase/firebase"
+import { ADMIN_EMAILS } from "../../config/admin"
+import { getProducts, createProduct, updateProduct, deleteProduct, patchProductStock } from "../../api/products.api"
+import { getPedidos, updatePedidoEstado, confirmarPedido, cancelarPedido, expirarPedidos } from "../../api/orders.api"
 import { getCarousel, uploadCarouselImages, deleteCarouselImage } from "../../api/carousel.api"
 import { getUsers } from "../../api/users.api"
 import { useNavigate } from "react-router-dom"
@@ -42,6 +45,52 @@ const stockEfectivo = (p) => {
   return p?.stock
 }
 
+const estadoBadge = (estado) => {
+  const map = {
+    pendiente: { bg: "#fff7ed", fg: "#c2410c", border: "#fed7aa" },
+    procesando: { bg: "#cce5ff", fg: "#004085", border: "#9ec5fe" },
+    enviado: { bg: "#d1ecf1", fg: "#0c5460", border: "#9ee5f0" },
+    entregado: { bg: "#d4edda", fg: "#155724", border: "#a7f3d0" },
+    confirmado: { bg: "#ecfdf5", fg: "#047857", border: "#a7f3d0" },
+    cancelado: { bg: "#fef2f2", fg: "#b91c1c", border: "#fecaca" },
+    expirado: { bg: "#f3f4f6", fg: "#4b5563", border: "#d1d5db" },
+  }
+  const c = map[estado] || map.pendiente
+  return { ...s.badge, display: "inline-block", background: c.bg, color: c.fg, border: `1px solid ${c.border}` }
+}
+
+const fmtFecha = (d) => {
+  if (!d) return "-"
+  const dt = new Date(d)
+  if (Number.isNaN(dt.getTime())) return "-"
+  return dt.toLocaleString("es-AR")
+}
+
+const tiempoRestante = (expiresAt) => {
+  if (!expiresAt) return null
+  const ms = new Date(expiresAt).getTime() - Date.now()
+  if (ms <= 0) return "Expirada"
+  const min = Math.floor(ms / 60000)
+  const seg = Math.floor((ms % 60000) / 1000)
+  if (min >= 60) return `${Math.floor(min / 60)}h ${min % 60}m`
+  return `${min}m ${seg}s`
+}
+
+const origenLabel = (origen) => {
+  if (origen === "whatsapp") return "WhatsApp"
+  if (origen === "presencial") return "Presencial"
+  return "Web"
+}
+
+const reservaActiva = (o) =>
+  o?.estado === "pendiente" && Boolean(o?.expiresAt) && new Date(o.expiresAt).getTime() > Date.now()
+
+const isActiveUser = (lastSignInTime) => {
+  if (!lastSignInTime) return false
+  const diff = Date.now() - new Date(lastSignInTime).getTime()
+  return diff < 30 * 24 * 60 * 60 * 1000
+}
+
 function Toast({ toast, onClose }) {
   if (!toast) return null
   return (
@@ -81,7 +130,7 @@ function sonidoPedido() {
     osc.start()
     osc.stop(ctx.currentTime + 0.4)
   } catch {
-    // el navegador puede bloquear el audio hasta una interacciÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒâ€¦Ã¢â‚¬Å“ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡n; se ignora
+    // el navegador puede bloquear el audio hasta una interacción; se ignora
   }
 }
 
@@ -90,6 +139,79 @@ function StatCard({ label, value, sub, color }) {  return (
       <div className={styles.statValue} style={{ color }}>{value}</div>
       <div className={styles.statLabel}>{label}</div>
       {sub && <div className={styles.statSub}>{sub}</div>}
+    </div>
+  )
+}
+
+// Editor rápido de stock (también lo usa el flujo de reservas por WhatsApp)
+function StockEditor({ product, onSaved, toast }) {
+  const variantes = Array.isArray(product.variantes) ? product.variantes : []
+  const [stock, setStock] = useState(product.stock ?? 0)
+  const [rows, setRows] = useState(variantes.map((v) => ({ nombre: v.nombre || v.color || "", stock: v.stock ?? 0 })))
+  const [saving, setSaving] = useState(false)
+
+  const save = async () => {
+    setSaving(true)
+    try {
+      if (rows.length > 0) {
+        await patchProductStock(product._id, { variantes: rows.map((r) => ({ nombre: r.nombre, stock: Number(r.stock) || 0 })) })
+      } else {
+        await patchProductStock(product._id, { stock: Number(stock) || 0 })
+      }
+      toast("success", "Stock actualizado")
+      onSaved()
+    } catch (e) {
+      toast("error", e.response?.data?.error || "No se pudo actualizar el stock")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div style={{ ...s.card, padding: 14 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "flex-start", flexWrap: "wrap" }}>
+        <div style={{ minWidth: 220, flex: 1 }}>
+          <div style={{ fontFamily: "var(--ui)", fontWeight: 700, color: "var(--text)" }}>{product.nombre}</div>
+          <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 4 }}>
+            ${product.precio} · {product.categoria || "Sin categoría"} {product.subcategoria ? `· ${product.subcategoria}` : ""}
+          </div>
+        </div>
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>Stock total:</span>
+          <strong style={{ fontFamily: "var(--ui)" }}>{product.stock ?? 0}</strong>
+        </div>
+      </div>
+
+      {rows.length > 0 ? (
+        <div style={{ marginTop: 12, display: "grid", gap: 8 }}>
+          {rows.map((r, idx) => (
+            <div key={`${product._id}-${r.nombre}-${idx}`} style={{ display: "grid", gridTemplateColumns: "1fr 120px", gap: 8, alignItems: "center" }}>
+              <div style={{ fontSize: 13, color: "var(--text)", fontFamily: "var(--ui)" }}>{r.nombre}</div>
+              <input
+                type="number"
+                min="0"
+                style={s.input}
+                value={r.stock}
+                onChange={(e) => {
+                  const val = e.target.value
+                  setRows((prev) => prev.map((x, i) => (i === idx ? { ...x, stock: val } : x)))
+                }}
+              />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div style={{ marginTop: 12, maxWidth: 220 }}>
+          <label style={{ fontSize: 12, color: "var(--text-secondary)", display: "block", marginBottom: 6 }}>Stock disponible</label>
+          <input type="number" min="0" style={s.input} value={stock} onChange={(e) => setStock(e.target.value)} />
+        </div>
+      )}
+
+      <div style={{ marginTop: 12, textAlign: "right" }}>
+        <button style={{ ...s.btn, background: "var(--gold)", color: "white", opacity: saving ? 0.7 : 1 }} onClick={save} disabled={saving}>
+          {saving ? "Guardando..." : "Guardar stock"}
+        </button>
+      </div>
     </div>
   )
 }
@@ -186,7 +308,7 @@ function ProductForm({ product, onSave, onClose }) {
       existingImages.forEach((img) => fd.append("keepImageIds", img.cloudinary_id))
       newFiles.forEach(({ file }) => fd.append("images", file))
 
-      // variantes: ref "url:x" ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¥ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â  imageUrl directo; "file:n" ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¥ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â  ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒâ€¦Ã¢â‚¬Å“ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ndice entre las imÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒâ€¦Ã¢â‚¬Å“ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â­genes nuevas
+      // variantes: ref "url:x" → imageUrl directo; "file:n" → índice entre las imágenes nuevas
       const variantesPayload = variantes
         .filter((v) => v.nombre.trim())
         .map((v) => {
@@ -224,7 +346,7 @@ function ProductForm({ product, onSave, onClose }) {
           <h2 style={{ fontFamily: "var(--heading)", fontSize: "22px", margin: 0 }}>
             {product ? "Editar Producto" : "Nuevo Producto"}
           </h2>
-          <button onClick={onClose} style={{ ...s.btn, background: "transparent", fontSize: "18px" }}>ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â²</button>
+          <button onClick={onClose} style={{ ...s.btn, background: "transparent", fontSize: "18px" }}>×</button>
         </div>
         <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
           <div>
@@ -242,19 +364,19 @@ function ProductForm({ product, onSave, onClose }) {
             </div>
           </div>
           <div>
-            <div style={s.label}>DescripciÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒâ€¦Ã¢â‚¬Å“ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡n</div>
+            <div style={s.label}>Descripción</div>
             <textarea style={{ ...s.input, minHeight: "80px", resize: "vertical" }} name="descripcion" value={form.descripcion} onChange={handleChange} />
           </div>
           <div className={styles.formGrid}>
             <div>
-              <div style={s.label}>CategorÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒâ€¦Ã¢â‚¬Å“ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡a</div>
+              <div style={s.label}>Categoría</div>
               <select style={s.select} name="categoria" value={form.categoria} onChange={handleCategoria} required>
                 <option value="">Seleccionar</option>
                 {CATEGORIAS.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
             <div>
-              <div style={s.label}>SubcategorÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒâ€¦Ã¢â‚¬Å“ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡a</div>
+              <div style={s.label}>Subcategoría</div>
               <select style={s.select} name="subcategoria" value={form.subcategoria} onChange={handleChange} required disabled={!form.categoria}>
                 <option value="">Seleccionar</option>
                 {subcategorias.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -262,20 +384,20 @@ function ProductForm({ product, onSave, onClose }) {
             </div>
           </div>
           <div>
-            <div style={s.label}>ImÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒâ€¦Ã¢â‚¬Å“ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â­genes</div>
+            <div style={s.label}>Imágenes</div>
             <input type="file" multiple accept="image/*" onChange={addFiles} style={{ fontFamily: "var(--body)", fontSize: "13px" }} />
             {(existingImages.length > 0 || newFiles.length > 0) && (
               <div className={styles.imgGrid}>
                 {existingImages.map((img) => (
                   <div key={img.cloudinary_id} className={styles.imgThumb}>
                     <img src={img.url} alt={form.nombre} />
-                    <button type="button" className={styles.imgRemove} onClick={() => removeExisting(img.cloudinary_id)}>ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â²</button>
+                    <button type="button" className={styles.imgRemove} onClick={() => removeExisting(img.cloudinary_id)}>×</button>
                   </div>
                 ))}
                 {newFiles.map((f, i) => (
                   <div key={i} className={styles.imgThumb}>
                     <img src={f.preview} alt="" />
-                    <button type="button" className={styles.imgRemove} onClick={() => removeNew(i)}>ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â²</button>
+                    <button type="button" className={styles.imgRemove} onClick={() => removeNew(i)}>×</button>
                   </div>
                 ))}
               </div>
@@ -283,14 +405,14 @@ function ProductForm({ product, onSave, onClose }) {
           </div>
           <div>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
-              <div style={s.label}>Variantes (tamaÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒâ€¦Ã¢â‚¬Å“ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢o / modelo) ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¶ opcional</div>
+              <div style={s.label}>Variantes (tamaño / modelo) · opcional</div>
               <button type="button" onClick={addVariante} style={{ ...s.btn, background: "var(--border-light)", color: "var(--text)" }}>
                 + Agregar variante
               </button>
             </div>
             {variantes.length === 0 && (
               <p style={{ fontFamily: "var(--ui)", fontSize: "12px", color: "var(--text-secondary)", margin: 0 }}>
-                Ej: para un mismo aro en varios tamaÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒâ€¦Ã¢â‚¬Å“ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢os: "10 mm", "12 mm", "15 mm". El precio es compartido y cada variante tiene su propio stock.
+                Ej: para un mismo aro en varios tamaños: "10 mm", "12 mm", "15 mm". El precio es compartido y cada variante tiene su propio stock.
               </p>
             )}
             {variantes.map((v, i) => (
@@ -332,7 +454,7 @@ function ProductForm({ product, onSave, onClose }) {
                     ? <img src={thumb} alt="" style={{ width: "32px", height: "32px", objectFit: "cover", borderRadius: "var(--radius-sm)", border: "1px solid var(--border)" }} />
                     : null
                 })()}
-                <button type="button" onClick={() => removeVariante(i)} style={{ ...s.btn, background: "#fee2e2", color: "#dc2626" }}>ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â²</button>
+                <button type="button" onClick={() => removeVariante(i)} style={{ ...s.btn, background: "#fee2e2", color: "#dc2626" }}>×</button>
               </div>
             ))}
           </div>
@@ -399,7 +521,7 @@ function CarouselTab({ toast }) {
       const fd = new FormData()
       newFiles.forEach(({ file }) => fd.append("images", file))
       await uploadCarouselImages(fd)
-      toast("success", "ImÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒâ€¦Ã¢â‚¬Å“ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â­genes subidas al carrusel")
+      toast("success", "Imágenes subidas al carrusel")
       newFiles.forEach(({ preview }) => {
         URL.revokeObjectURL(preview)
         previewUrlsRef.current = previewUrlsRef.current.filter((u) => u !== preview)
@@ -407,7 +529,7 @@ function CarouselTab({ toast }) {
       setNewFiles([])
       load()
     } catch {
-      toast("error", "Error al subir imÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒâ€¦Ã¢â‚¬Å“ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â­genes")
+      toast("error", "Error al subir imágenes")
     } finally {
       setUploading(false)
     }
@@ -415,7 +537,7 @@ function CarouselTab({ toast }) {
 
   const handleDelete = (img) => {
     setConfirm({
-      text: "ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒâ€šÃ‚ÂEliminar esta imagen del carrusel? Esta acciÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒâ€¦Ã¢â‚¬Å“ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡n no se puede deshacer.",
+      text: "¿Eliminar esta imagen del carrusel? Esta acción no se puede deshacer.",
       action: async () => {
         try {
           await deleteCarouselImage(img.cloudinary_id)
@@ -443,7 +565,7 @@ function CarouselTab({ toast }) {
             disabled={uploading || newFiles.length === 0}
             style={{ ...s.btn, background: "var(--gold)", color: "white", opacity: uploading || newFiles.length === 0 ? 0.5 : 1, cursor: uploading || newFiles.length === 0 ? "not-allowed" : "pointer" }}
           >
-            {uploading ? `Subiendo (${newFiles.length})...` : `+ Subir imÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒâ€¦Ã¢â‚¬Å“ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â­genes${newFiles.length > 0 ? ` (${newFiles.length})` : ""}`}
+            {uploading ? `Subiendo (${newFiles.length})...` : `+ Subir imágenes${newFiles.length > 0 ? ` (${newFiles.length})` : ""}`}
           </button>
         </div>
       </div>
@@ -456,7 +578,7 @@ function CarouselTab({ toast }) {
         <>
           {images.length === 0 && (
             <div className={styles.resumenEmpty}>
-              No hay imÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒâ€¦Ã¢â‚¬Å“ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â­genes guardadas. La tienda muestra las imÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒâ€¦Ã¢â‚¬Å“ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â­genes locales por defecto hasta que subas las primeras.
+              No hay imágenes guardadas. La tienda muestra las imágenes locales por defecto hasta que subas las primeras.
             </div>
           )}
           {(images.length > 0 || newFiles.length > 0) && (
@@ -464,13 +586,13 @@ function CarouselTab({ toast }) {
               {images.map((img) => (
                 <div key={img.cloudinary_id} className={styles.imgThumb}>
                   <img src={img.url} alt="Carrusel" />
-                  <button type="button" className={styles.imgRemove} onClick={() => handleDelete(img)}>ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â²</button>
+                  <button type="button" className={styles.imgRemove} onClick={() => handleDelete(img)}>×</button>
                 </div>
               ))}
               {newFiles.map((f, i) => (
                 <div key={`new-${i}`} className={styles.imgThumb}>
                   <img src={f.preview} alt="" style={{ opacity: 0.7 }} />
-                  <button type="button" className={styles.imgRemove} onClick={() => removeNew(i)}>ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â²</button>
+                  <button type="button" className={styles.imgRemove} onClick={() => removeNew(i)}>×</button>
                   <span style={{ position: "absolute", bottom: "4px", left: "4px", background: "rgba(0,0,0,0.65)", color: "white", fontSize: "10px", padding: "2px 6px", borderRadius: "4px", fontFamily: "var(--ui)" }}>nueva</span>
                 </div>
               ))}
@@ -486,10 +608,11 @@ function CarouselTab({ toast }) {
   )
 }
 
-function OrderCard({ order, onEstadoChange }) {
+function OrderCard({ order, onEstadoChange, onConfirm, onCancel }) {
   const [expanded, setExpanded] = useState(false)
   const [updating, setUpdating] = useState(false)
   const colors = ESTADO_COLORS[order.estado] || ESTADO_COLORS.pendiente
+  const restante = order.estado === "pendiente" ? tiempoRestante(order.expiresAt) : null
 
   const handleEstado = async (e) => {
     const nuevo = e.target.value
@@ -502,19 +625,36 @@ function OrderCard({ order, onEstadoChange }) {
     }
   }
 
+  const accion = async (fn) => {
+    setUpdating(true)
+    try {
+      await fn(order._id)
+    } finally {
+      setUpdating(false)
+    }
+  }
+
   return (
     <div style={s.card}>
       <div className={styles.orderHeader} onClick={() => setExpanded(!expanded)}>
         <div>
-          <strong style={{ fontFamily: "var(--ui)", fontSize: "13px" }}>#{order._id.slice(-8)}</strong>
+          <strong style={{ fontFamily: "var(--ui)", fontSize: "13px" }}>
+            {order.codigo || `#${String(order._id).slice(-8)}`}
+          </strong>
           <span style={{ marginLeft: "8px", fontSize: "13px", color: "var(--text-secondary)" }}>
-            {new Date(order.fecha).toLocaleDateString("es-AR")}
+            {fmtFecha(order.fecha)}
           </span>
+          <span style={{ marginLeft: "8px" }}><span style={estadoBadge(order.estado)}>{order.estado}</span></span>
+          <span style={{ ...s.badge, background: order.origen === "whatsapp" ? "#dcfce7" : "#e0e7ff", color: order.origen === "whatsapp" ? "#166534" : "#3730a3", marginLeft: "8px" }}>
+            {origenLabel(order.origen)}
+          </span>
+          {restante && (
+            <span style={{ marginLeft: "8px", fontSize: "12px", color: "#c2410c", fontFamily: "var(--ui)" }}>
+              Reserva: {restante}
+            </span>
+          )}
         </div>
         <div className={styles.orderHeaderRight} onClick={(e) => e.stopPropagation()}>
-          {order.origen === "presencial" && (
-            <span style={{ ...s.badge, background: "#e0e7ff", color: "#3730a3" }}>Presencial</span>
-          )}
           <select
             style={{ ...s.select, width: "auto", padding: "6px 10px", fontSize: "12px", fontWeight: 600, background: colors.bg, color: colors.fg, borderColor: colors.fg }}
             value={order.estado}
@@ -524,7 +664,7 @@ function OrderCard({ order, onEstadoChange }) {
             {ESTADOS.map((est) => <option key={est} value={est} style={{ color: "initial" }}>{est}</option>)}
           </select>
           <span style={s.badge}>${order.total?.toLocaleString()}</span>
-          <span style={{ fontSize: "12px", color: "var(--text-muted)", transition: "transform 200ms", transform: expanded ? "rotate(180deg)" : "none" }}>ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â»ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¢Ãƒâ€šÃ‚Â</span>
+          <span style={{ fontSize: "12px", color: "var(--text-muted)", transition: "transform 200ms", transform: expanded ? "rotate(180deg)" : "none" }}>▾</span>
         </div>
       </div>
 
@@ -533,7 +673,7 @@ function OrderCard({ order, onEstadoChange }) {
           <div style={{ marginBottom: "12px" }}>
             <strong style={{ fontFamily: "var(--ui)", fontSize: "13px", color: "var(--text-secondary)" }}>CLIENTE</strong>
             <p style={{ margin: "4px 0" }}>{order.cliente?.nombre} {order.cliente?.apellido}</p>
-            <p style={{ margin: "4px 0", color: "var(--text-secondary)" }}>{order.cliente?.email} ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¶ {order.cliente?.telefono}</p>
+            <p style={{ margin: "4px 0", color: "var(--text-secondary)" }}>{order.cliente?.email} · {order.cliente?.telefono}</p>
             <p style={{ margin: "4px 0", color: "var(--text-secondary)" }}>{order.cliente?.direccion}</p>
           </div>
 
@@ -541,7 +681,7 @@ function OrderCard({ order, onEstadoChange }) {
             <strong style={{ fontFamily: "var(--ui)", fontSize: "13px", color: "var(--text-secondary)" }}>PRODUCTOS</strong>
             {order.productos?.map((p, i) => (
               <div key={i} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: i < order.productos.length - 1 ? "1px solid var(--border-light)" : "none" }}>
-                <span>{p.nombre}{p.variante && <span style={{ color: "var(--text-secondary)" }}> ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ {p.variante}</span>} <span style={{ color: "var(--text-muted)" }}>x{p.cantidad}</span></span>
+                <span>{p.nombre}{p.variante && <span style={{ color: "var(--text-secondary)" }}> — {p.variante}</span>} <span style={{ color: "var(--text-muted)" }}>x{p.cantidad}</span></span>
                 <span style={{ fontWeight: 600 }}>${(p.precio * p.cantidad).toLocaleString()}</span>
               </div>
             ))}
@@ -552,8 +692,25 @@ function OrderCard({ order, onEstadoChange }) {
             <span>Pago: <strong style={{ color: "var(--text)" }}>{order.pago}</strong></span>
           </div>
 
-          <div style={{ marginTop: "12px", textAlign: "right" }}>
-            <strong style={{ fontSize: "18px", fontFamily: "var(--subheading)" }}>Total: ${order.total?.toLocaleString()}</strong>
+          {order.whatsappMessage && (
+            <div style={{ marginTop: "12px", padding: "10px", background: "var(--gold-bg)", borderRadius: "var(--radius-sm)" }}>
+              <strong style={{ fontFamily: "var(--ui)", fontSize: "12px", color: "var(--text-secondary)" }}>MENSAJE WHATSAPP</strong>
+              <pre style={{ margin: "6px 0 0", whiteSpace: "pre-wrap", fontFamily: "var(--body)", fontSize: "12px" }}>{order.whatsappMessage}</pre>
+            </div>
+          )}
+
+          <div style={{ marginTop: "12px", display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
+            {order.estado === "pendiente" && (
+              <>
+                <button style={{ ...s.btn, background: "#fef2f2", color: "#b91c1c", border: "1px solid #fecaca" }} disabled={updating} onClick={() => accion(onCancel)}>
+                  Cancelar / Liberar stock
+                </button>
+                <button style={{ ...s.btn, background: "#16a34a", color: "white" }} disabled={updating} onClick={() => accion(onConfirm)}>
+                  Confirmar pedido
+                </button>
+              </>
+            )}
+            <strong style={{ fontSize: "18px", fontFamily: "var(--subheading)", marginLeft: "auto" }}>Total: ${order.total?.toLocaleString()}</strong>
           </div>
         </div>
       )}
@@ -565,6 +722,7 @@ function Resumen({ orders, products, loading }) {
   const [mesFiltro, setMesFiltro] = useState("")
   const [catFiltro, setCatFiltro] = useState("")
   const [prodFiltro, setProdFiltro] = useState("")
+  const [origenFiltro, setOrigenFiltro] = useState("")
 
   const mesesDisponibles = useMemo(() => {
     const mapa = {}
@@ -583,9 +741,15 @@ function Resumen({ orders, products, loading }) {
     return [...set].sort()
   }, [orders])
 
+  const origenesDisponibles = useMemo(() => {
+    const set = new Set(orders.map((o) => o.origen || "web"))
+    return [...set].sort()
+  }, [orders])
+
   const pedidosFiltrados = useMemo(() => {
     return orders.filter((o) => {
       if (o.estado === "cancelado") return false
+      if (origenFiltro && (o.origen || "web") !== origenFiltro) return false
       if (mesFiltro) {
         const f = new Date(o.fecha)
         const key = `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, "0")}`
@@ -602,10 +766,11 @@ function Resumen({ orders, products, loading }) {
       }
       return true
     })
-  }, [orders, mesFiltro, catFiltro, prodFiltro])
+  }, [orders, mesFiltro, catFiltro, prodFiltro, origenFiltro])
 
   const ventas = pedidosFiltrados.reduce((acc, o) => acc + (o.total || 0), 0)
   const pendientes = pedidosFiltrados.filter((o) => o.estado === "pendiente").length
+  const reservasActivas = pedidosFiltrados.filter(reservaActiva).length
   const stockBajo = products.filter((p) => { const s = stockEfectivo(p); return Number.isFinite(s) && s > 0 && s <= 5 }).length
   const agotados = products.filter((p) => { const s = stockEfectivo(p); return Number.isFinite(s) && s <= 0 }).length
 
@@ -626,7 +791,7 @@ function Resumen({ orders, products, loading }) {
     })
   }, [pedidosFiltrados])
 
-  const hayFiltro = mesFiltro || catFiltro || prodFiltro
+  const hayFiltro = mesFiltro || catFiltro || prodFiltro || origenFiltro
 
   if (loading) return <div style={{ textAlign: "center", padding: "40px", color: "var(--text-secondary)" }}>Cargando...</div>
 
@@ -638,15 +803,19 @@ function Resumen({ orders, products, loading }) {
           {mesesDisponibles.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
         </select>
         <select className={styles.resumenSelect} value={catFiltro} onChange={(e) => setCatFiltro(e.target.value)}>
-          <option value="">Todas las categorÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒâ€¦Ã¢â‚¬Å“ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡as</option>
+          <option value="">Todas las categorías</option>
           {CATEGORIAS.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
         <select className={styles.resumenSelect} value={prodFiltro} onChange={(e) => setProdFiltro(e.target.value)}>
           <option value="">Todos los productos</option>
           {productosDisponibles.map((p) => <option key={p} value={p}>{p}</option>)}
         </select>
+        <select className={styles.resumenSelect} value={origenFiltro} onChange={(e) => setOrigenFiltro(e.target.value)}>
+          <option value="">Todos los orígenes</option>
+          {origenesDisponibles.map((o) => <option key={o} value={o}>{origenLabel(o)}</option>)}
+        </select>
         {hayFiltro && (
-          <button className={styles.resumenClear} onClick={() => { setMesFiltro(""); setCatFiltro(""); setProdFiltro("") }}>
+          <button className={styles.resumenClear} onClick={() => { setMesFiltro(""); setCatFiltro(""); setProdFiltro(""); setOrigenFiltro("") }}>
             Limpiar filtros
           </button>
         )}
@@ -654,7 +823,8 @@ function Resumen({ orders, products, loading }) {
 
       <div className={styles.statsGrid}>
         <StatCard label="Ventas totales" value={`$${ventas.toLocaleString()}`} sub={`${pedidosFiltrados.length} pedidos`} color="var(--gold-dark)" />
-        <StatCard label="Pedidos pendientes" value={pendientes} sub="Esperando gestiÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒâ€¦Ã¢â‚¬Å“ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡n" color="#d97706" />
+        <StatCard label="Pedidos pendientes" value={pendientes} sub="Esperando gestión" color="#d97706" />
+        <StatCard label="Reservas activas" value={reservasActivas} sub="Stock reservado por WhatsApp" color="#7c3aed" />
         <StatCard label="Productos" value={products.length} sub={`${stockBajo} con stock bajo`} color="#2563eb" />
         <StatCard label="Sin stock" value={agotados} sub="Productos sin unidades disponibles" color="#dc2626" />
       </div>
@@ -689,6 +859,7 @@ function ProductsTab({ onEdit, onDelete, toast, refreshKey }) {
   const [searchInput, setSearchInput] = useState("")
   const [sinStock, setSinStock] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [modoStock, setModoStock] = useState(false)
 
   const load = useCallback(() => {
     setLoading(true)
@@ -702,12 +873,12 @@ function ProductsTab({ onEdit, onDelete, toast, refreshKey }) {
       })
       .catch(() => toast("error", "No se pudieron cargar los productos"))
       .finally(() => setLoading(false))
-  }, [search, page, sinStock, toast, refreshKey])
+  }, [search, page, sinStock, toast])
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     load()
-  }, [load])
+  }, [load, refreshKey])
 
   const submitSearch = (e) => {
     e.preventDefault()
@@ -719,7 +890,7 @@ function ProductsTab({ onEdit, onDelete, toast, refreshKey }) {
     const s = stockEfectivo(p)
     if (s === undefined || s === null) return { label: "1 uni", cls: styles.stockOk }
     if (!s || s <= 0) return { label: "Agotado", cls: styles.stockOut }
-    if (s === 1) return { label: "ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒâ€¦Ã¢â‚¬Å“ÃƒÆ’Ã†â€™Ãƒâ€¦Ã¢â‚¬Å“ltima unidad", cls: styles.stockLow }
+    if (s === 1) return { label: "Última unidad", cls: styles.stockLow }
     if (s <= 5) return { label: `${s} uni`, cls: styles.stockLow }
     return { label: `${s} uni`, cls: styles.stockOk }
   }
@@ -751,6 +922,13 @@ function ProductsTab({ onEdit, onDelete, toast, refreshKey }) {
             Limpiar
           </button>
         )}
+        <button
+          type="button"
+          style={{ ...s.btn, background: modoStock ? "#dcfce7" : "white", color: "#166534", border: "1px solid #86efac" }}
+          onClick={() => setModoStock((m) => !m)}
+        >
+          {modoStock ? "Volver a productos" : "Editor de stock"}
+        </button>
       </form>
 
       {loading ? (
@@ -761,36 +939,40 @@ function ProductsTab({ onEdit, onDelete, toast, refreshKey }) {
         <>
           <p style={{ fontSize: "13px", color: "var(--text-secondary)", margin: "8px 0 12px" }}>{total} productos</p>
           {products.length === 0 && <p style={{ color: "var(--text-secondary)" }}>No hay productos</p>}
-          {products.map((p) => {
-            const stock = stockBadge(p)
-            return (
-              <div key={p._id} style={s.card}>
-                <div className={styles.productRow}>
-                  <div className={styles.productInfo}>
-                    {p.images?.[0] && (
-                      <img src={p.images[0].url} alt={p.nombre} style={{ width: "48px", height: "48px", objectFit: "cover", borderRadius: "6px" }} />
-                    )}
-                    <div style={{ flex: 1 }}>
-                      <strong style={{ fontFamily: "var(--body)" }}>{p.nombre}</strong>
-                      <div style={{ fontSize: "13px", color: "var(--text-secondary)" }}>${p.precio} ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¶ {p.categoria}</div>
+          {modoStock ? (
+            products.map((p) => <StockEditor key={p._id} product={p} onSaved={load} toast={toast} />)
+          ) : (
+            products.map((p) => {
+              const stock = stockBadge(p)
+              return (
+                <div key={p._id} style={s.card}>
+                  <div className={styles.productRow}>
+                    <div className={styles.productInfo}>
+                      {p.images?.[0] && (
+                        <img src={p.images[0].url} alt={p.nombre} style={{ width: "48px", height: "48px", objectFit: "cover", borderRadius: "6px" }} />
+                      )}
+                      <div style={{ flex: 1 }}>
+                        <strong style={{ fontFamily: "var(--body)" }}>{p.nombre}</strong>
+                        <div style={{ fontSize: "13px", color: "var(--text-secondary)" }}>${p.precio} · {p.categoria}</div>
+                      </div>
+                    </div>
+                    <span className={stock.cls}>{stock.label}</span>
+                    <span style={s.badge}>{p.subcategoria}</span>
+                    <div className={styles.productActions}>
+                      <button onClick={() => onEdit(p)} style={{ ...s.btn, background: "var(--border-light)", color: "var(--text)" }}>Editar</button>
+                      <button onClick={() => onDelete(p)} style={{ ...s.btn, background: "#fee2e2", color: "#dc2626" }}>Eliminar</button>
                     </div>
                   </div>
-                  <span className={stock.cls}>{stock.label}</span>
-                  <span style={s.badge}>{p.subcategoria}</span>
-                  <div className={styles.productActions}>
-                    <button onClick={() => onEdit(p)} style={{ ...s.btn, background: "var(--border-light)", color: "var(--text)" }}>Editar</button>
-                    <button onClick={() => onDelete(p)} style={{ ...s.btn, background: "#fee2e2", color: "#dc2626" }}>Eliminar</button>
-                  </div>
                 </div>
-              </div>
-            )
-          })}
+              )
+            })
+          )}
 
           {pages > 1 && (
             <div className={styles.pagination}>
-              <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} style={{ ...s.btn, background: "var(--border-light)", color: "var(--text)" }}>ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¥ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â° Anterior</button>
-              <span style={{ fontFamily: "var(--ui)", fontSize: "13px", color: "var(--text-secondary)" }}>PÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒâ€¦Ã¢â‚¬Å“ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â­gina {page} de {pages}</span>
-              <button disabled={page >= pages} onClick={() => setPage((p) => p + 1)} style={{ ...s.btn, background: "var(--border-light)", color: "var(--text)" }}>Siguiente ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¥ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â </button>
+              <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} style={{ ...s.btn, background: "var(--border-light)", color: "var(--text)" }}>← Anterior</button>
+              <span style={{ fontFamily: "var(--ui)", fontSize: "13px", color: "var(--text-secondary)" }}>Página {page} de {pages}</span>
+              <button disabled={page >= pages} onClick={() => setPage((p) => p + 1)} style={{ ...s.btn, background: "var(--border-light)", color: "var(--text)" }}>Siguiente →</button>
             </div>
           )}
         </>
@@ -799,28 +981,34 @@ function ProductsTab({ onEdit, onDelete, toast, refreshKey }) {
   )
 }
 
-function OrdersTab({ orders, loading, onEstadoChange }) {
+function OrdersTab({ orders, loading, onEstadoChange, onConfirm, onCancel, onExpire, onRefresh }) {
   const [search, setSearch] = useState("")
   const [estadoFilter, setEstadoFilter] = useState("")
+  const [vista, setVista] = useState("todos")
+
+  const pendientes = orders.filter((o) => o.estado === "pendiente").length
 
   const filtered = useMemo(() => {
     return orders.filter((o) => {
+      if (vista === "pendientes" && o.estado !== "pendiente") return false
+      if (vista === "historial" && o.estado === "pendiente") return false
       const q = search.trim().toLowerCase()
       const matchQ = !q ||
         (o.cliente?.nombre || "").toLowerCase().includes(q) ||
         (o.cliente?.apellido || "").toLowerCase().includes(q) ||
-        (o.cliente?.email || "").toLowerCase().includes(q)
+        (o.cliente?.email || "").toLowerCase().includes(q) ||
+        (o.codigo || "").toLowerCase().includes(q)
       const matchE = !estadoFilter || o.estado === estadoFilter
       return matchQ && matchE
     })
-  }, [orders, search, estadoFilter])
+  }, [orders, search, estadoFilter, vista])
 
   return (
     <div>
       <div className={styles.searchBar}>
         <input
           style={{ ...s.input, maxWidth: "300px" }}
-          placeholder="Buscar por cliente o email..."
+          placeholder="Buscar por cliente, email o código..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -832,6 +1020,14 @@ function OrdersTab({ orders, loading, onEstadoChange }) {
           <option value="">Todos los estados</option>
           {ESTADOS.map((est) => <option key={est} value={est}>{est}</option>)}
         </select>
+        <button style={{ ...s.btn, background: "white", border: "1px solid var(--border)" }} onClick={onRefresh}>Actualizar</button>
+        <button style={{ ...s.btn, background: "#fff7ed", border: "1px solid #fed7aa", color: "#c2410c" }} onClick={onExpire}>Liberar vencidos</button>
+      </div>
+
+      <div className={styles.adminTabs} style={{ marginBottom: 12 }}>
+        <button style={{ ...s.tab, ...(vista === "todos" ? s.tabActive : {}) }} onClick={() => setVista("todos")}>Todos</button>
+        <button style={{ ...s.tab, ...(vista === "pendientes" ? s.tabActive : {}) }} onClick={() => setVista("pendientes")}>Pedidos pendientes ({pendientes})</button>
+        <button style={{ ...s.tab, ...(vista === "historial" ? s.tabActive : {}) }} onClick={() => setVista("historial")}>Historial</button>
       </div>
 
       {loading ? (
@@ -842,7 +1038,15 @@ function OrdersTab({ orders, loading, onEstadoChange }) {
         <>
           <p style={{ fontSize: "13px", color: "var(--text-secondary)", margin: "8px 0 12px" }}>{filtered.length} pedidos</p>
           {filtered.length === 0 && <p style={{ color: "var(--text-secondary)" }}>No hay pedidos</p>}
-          {filtered.map((o) => <OrderCard key={o._id} order={o} onEstadoChange={onEstadoChange} />)}
+          {filtered.map((o) => (
+            <OrderCard
+              key={o._id}
+              order={o}
+              onEstadoChange={onEstadoChange}
+              onConfirm={onConfirm}
+              onCancel={onCancel}
+            />
+          ))}
         </>
       )}
     </div>
@@ -855,6 +1059,7 @@ function UsersTab({ toast }) {
   const [search, setSearch] = useState("")
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true)
     getUsers()
       .then((res) => setUsers(res.data || []))
@@ -867,12 +1072,6 @@ function UsersTab({ toast }) {
     if (!q) return users
     return users.filter((u) => (u.email || "").toLowerCase().includes(q) || (u.displayName || "").toLowerCase().includes(q))
   }, [users, search])
-
-  const isActive = (lastSignInTime) => {
-    if (!lastSignInTime) return false
-    const diff = Date.now() - new Date(lastSignInTime).getTime()
-    return diff < 30 * 24 * 60 * 60 * 1000
-  }
 
   return (
     <div>
@@ -901,12 +1100,12 @@ function UsersTab({ toast }) {
                   {u.displayName && <div style={{ fontSize: "13px", color: "var(--text-secondary)" }}>{u.displayName}</div>}
                 </div>
                 <div style={{ display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
-                  <span style={{ ...s.badge, background: isActive(u.lastSignInTime) ? "#d4edda" : "#f8f9fa", color: isActive(u.lastSignInTime) ? "#155724" : "#6c757d" }}>
-                    {isActive(u.lastSignInTime) ? "Activo" : "Inactivo"}
+                  <span style={{ ...s.badge, background: isActiveUser(u.lastSignInTime) ? "#d4edda" : "#f8f9fa", color: isActiveUser(u.lastSignInTime) ? "#155724" : "#6c757d" }}>
+                    {isActiveUser(u.lastSignInTime) ? "Activo" : "Inactivo"}
                   </span>
                   <div style={{ fontSize: "12px", color: "var(--text-secondary)", textAlign: "right" }}>
-                    <div>Registro: {u.creationTime ? new Date(u.creationTime).toLocaleDateString("es-AR") : "ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¶"}</div>
-                    <div>ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒâ€¦Ã¢â‚¬Å“ÃƒÆ’Ã†â€™Ãƒâ€¦Ã¢â‚¬Å“ltimo login: {u.lastSignInTime ? new Date(u.lastSignInTime).toLocaleString("es-AR") : "Nunca"}</div>
+                    <div>Registro: {u.creationTime ? new Date(u.creationTime).toLocaleDateString("es-AR") : "·"}</div>
+                    <div>Último login: {u.lastSignInTime ? new Date(u.lastSignInTime).toLocaleString("es-AR") : "Nunca"}</div>
                   </div>
                 </div>
               </div>
@@ -920,19 +1119,10 @@ function UsersTab({ toast }) {
 
 export default function AdminDashboard() {
   const navigate = useNavigate()
-  const isAdmin = !!user?.email && ADMIN_EMAILS.map((e) => e.toLowerCase()).includes(user.email.toLowerCase())
-
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (u) => { setUser(u); setAuthReady(true) })
-    return () => unsub()
-  }, [])
-  const isAdmin = !!user?.email && ADMIN_EMAILS.map((e) => e.toLowerCase()).includes(user.email.toLowerCase())
-
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (u) => { setUser(u); setAuthReady(true) })
-    return () => unsub()
-  }, [])
   const [tab, setTab] = useState("resumen")
+  const [user, setUser] = useState(null)
+  const [authReady, setAuthReady] = useState(false)
+  const [loginError, setLoginError] = useState("")
   const [products, setProducts] = useState([])
   const [orders, setOrders] = useState([])
   const [loadingOrders, setLoadingOrders] = useState(true)
@@ -945,6 +1135,13 @@ export default function AdminDashboard() {
   const [refreshKey, setRefreshKey] = useState(0)
   const prevOrdersRef = useRef([])
   const firstLoadDoneRef = useRef(false)
+
+  const isAdmin = !!user?.email && ADMIN_EMAILS.map((e) => e.toLowerCase()).includes(user.email.toLowerCase())
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (u) => { setUser(u); setAuthReady(true) })
+    return () => unsub()
+  }, [])
 
   const toast = useCallback((type, msg) => {
     setToastMsg({ type, msg })
@@ -975,7 +1172,7 @@ export default function AdminDashboard() {
           const nuevos = data.filter((o) => !prevIds.has(o._id))
           if (nuevos.length > 0) {
             const numeros = nuevos.map((o) => `#${String(o._id).slice(-8)}`).join(", ")
-            toast("success", `ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â­ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â´ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Âª ${nuevos.length} pedido${nuevos.length > 1 ? "s" : ""} nuevo${nuevos.length > 1 ? "s" : ""}: ${numeros}`)
+            toast("success", `🔔 Hay ${nuevos.length} pedido${nuevos.length > 1 ? "s" : ""} nuevo${nuevos.length > 1 ? "s" : ""}: ${numeros}`)
             sonidoPedido()
           }
         }
@@ -991,6 +1188,15 @@ export default function AdminDashboard() {
       .then((res) => setProducts(res.data.products || []))
       .catch(() => toast("error", "No se pudieron cargar los productos"))
       .finally(() => setLoadingResumen(false))
+  }, [toast])
+
+  const loadProducts = useCallback(async () => {
+    try {
+      const res = await getProducts({ limit: 1000 })
+      setProducts(res.data.products || [])
+    } catch {
+      toast("error", "No se pudieron cargar los productos")
+    }
   }, [toast])
 
   useEffect(() => {
@@ -1015,7 +1221,7 @@ export default function AdminDashboard() {
 
   const handleDelete = async (p) => {
     setConfirm({
-      text: `ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒâ€šÃ‚ÂEliminar "${p.nombre}"? Esta acciÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒâ€¦Ã¢â‚¬Å“ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡n no se puede deshacer.`,
+      text: `¿Eliminar "${p.nombre}"? Esta acción no se puede deshacer.`,
       action: async () => {
         try {
           await deleteProduct(p._id)
@@ -1030,26 +1236,48 @@ export default function AdminDashboard() {
     })
   }
 
-  const handleEstadoChange = async (id, estado) => {
+  const recargarPedidosYStock = () => Promise.all([loadOrders(), loadProducts()])
+
+  const handleConfirm = async (id) => {
     try {
-      if (estado === "confirmado") await confirmarPedido(id)
-      else if (estado === "cancelado") await cancelarPedido(id)
-      else await updatePedidoEstado(id, estado)
-      setOrders((prev) => prev.map((o) => o._id === id ? { ...o, estado } : o))
-      await Promise.all([loadOrders(), loadProducts()])
-      showToast("success", "Estado actualizado")
+      await confirmarPedido(id)
+      toast("success", "Pedido confirmado y stock descontado")
+      await recargarPedidosYStock()
     } catch (e) {
-      showToast("error", e.response?.data?.error || "No se pudo actualizar el estado")
+      toast("error", e.response?.data?.error || "No se pudo confirmar el pedido")
     }
   }
 
-  const handleExpirarReservas = async () => {
+  const handleCancel = async (id) => {
+    if (!window.confirm("¿Cancelar este pedido y liberar el stock reservado?")) return
+    try {
+      await cancelarPedido(id)
+      toast("success", "Pedido cancelado. Stock liberado.")
+      await recargarPedidosYStock()
+    } catch (e) {
+      toast("error", e.response?.data?.error || "No se pudo cancelar el pedido")
+    }
+  }
+
+  const handleExpirar = async () => {
     try {
       const { data } = await expirarPedidos()
-      showToast("success", `Reservas revisadas. Expiradas: `)
-      await Promise.all([loadOrders(), loadProducts()])
+      toast("success", `Reservas revisadas. Expiradas: ${data?.expirados ?? 0}`)
+      await recargarPedidosYStock()
     } catch (e) {
-      showToast("error", e.response?.data?.error || "No se pudieron expirar reservas")
+      toast("error", e.response?.data?.error || "No se pudieron expirar reservas")
+    }
+  }
+
+  const handleEstadoChange = async (id, estado) => {
+    if (estado === "confirmado") return handleConfirm(id)
+    if (estado === "cancelado") return handleCancel(id)
+    try {
+      await updatePedidoEstado(id, estado)
+      toast("success", "Estado actualizado")
+      await recargarPedidosYStock()
+    } catch (e) {
+      toast("error", e.response?.data?.error || "No se pudo actualizar el estado")
     }
   }
 
@@ -1060,13 +1288,13 @@ export default function AdminDashboard() {
       provider.setCustomParameters({ prompt: "select_account" })
       await signInWithPopup(auth, provider)
     } catch (err) {
-      if (err?.code !== "auth/popup-closed-by-user") setLoginError(err?.message || "No se pudo iniciar sesiÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â³n con Google")
+      if (err?.code !== "auth/popup-closed-by-user") setLoginError(err?.message || "No se pudo iniciar sesión con Google")
     }
   }
 
   const doLogout = async () => {
     await signOut(auth)
-    setOrders([]); setProducts([]); setUsers([])
+    setOrders([]); setProducts([])
   }
 
   const handleSaveProduct = ({ error } = {}) => {
@@ -1092,7 +1320,7 @@ export default function AdminDashboard() {
         <div style={{ maxWidth: 440, margin: "40px auto", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", padding: 24 }}>
           <h1 style={{ ...s.title, marginBottom: 8 }}>Panel Admin</h1>
           <p style={{ marginTop: 0, color: "var(--text-secondary)", fontFamily: "var(--body)", fontSize: 14 }}>
-            IngresÃƒÂ¡ con Google. Solo las cuentas autorizadas pueden gestionar la tienda.
+            Ingresá con Google. Solo las cuentas autorizadas pueden gestionar la tienda.
           </p>
           {loginError && <div style={{ marginBottom: 12, color: "#b91c1c", fontSize: 13, fontFamily: "var(--ui)" }}>{loginError}</div>}
           <button onClick={doGoogleLogin} style={{ ...s.btn, background: "white", color: "var(--text)", width: "100%", padding: 12, border: "1px solid var(--border)", display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}>
@@ -1119,7 +1347,7 @@ export default function AdminDashboard() {
             La cuenta <strong>{user.email}</strong> no tiene permisos de administrador.
           </p>
           <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
-            <button onClick={doLogout} style={{ ...s.btn, background: "white", border: "1px solid var(--border)", color: "var(--text)" }}>Cerrar sesiÃƒÂ³n</button>
+            <button onClick={doLogout} style={{ ...s.btn, background: "white", border: "1px solid var(--border)", color: "var(--text)" }}>Cerrar sesión</button>
             <button onClick={doGoogleLogin} style={{ ...s.btn, background: "var(--gold)", color: "white" }}>Usar otra cuenta</button>
           </div>
         </div>
@@ -1132,7 +1360,7 @@ export default function AdminDashboard() {
       <Toast toast={toastMsg} onClose={() => setToastMsg(null)} />
       <div className={styles.adminHeader}>
         <div>
-          <h1 style={s.title}>Panel de AdministraciÃƒÂ³n</h1>
+          <h1 style={s.title}>Panel de Administración</h1>
           <p style={{ margin: "6px 0 0", fontSize: 13, color: "var(--text-secondary)", fontFamily: "var(--body)" }}>{user.email}</p>
         </div>
         <div className={styles.headerButtons}>
@@ -1140,7 +1368,7 @@ export default function AdminDashboard() {
             + Nuevo Producto
           </button>
           <button onClick={() => setShowBulk(true)} style={{ ...s.btn, background: "white", color: "var(--gold-dark)", border: "2px solid var(--gold)" }}>
-            Carga mÃƒÂºltiple
+            Carga múltiple
           </button>
           <button onClick={() => navigate("/")} style={{ ...s.btn, background: "transparent", color: "var(--text-secondary)", border: "1px solid var(--border)" }}>
             Volver a la tienda
@@ -1152,6 +1380,7 @@ export default function AdminDashboard() {
       </div>
       <div className={styles.adminTabs}>
         <button style={{ ...s.tab, ...(tab === "resumen" ? s.tabActive : {}) }} onClick={() => setTab("resumen")}>Resumen</button>
+        <button style={{ ...s.tab, ...(tab === "products" ? s.tabActive : {}) }} onClick={() => setTab("products")}>Productos</button>
         <button style={{ ...s.tab, ...(tab === "orders" ? s.tabActive : {}) }} onClick={() => setTab("orders")}>Pedidos</button>
         <button style={{ ...s.tab, ...(tab === "venta" ? s.tabActive : {}) }} onClick={() => setTab("venta")}>Venta</button>
         <button style={{ ...s.tab, ...(tab === "carousel" ? s.tabActive : {}) }} onClick={() => setTab("carousel")}>Carrusel</button>
@@ -1170,7 +1399,15 @@ export default function AdminDashboard() {
       )}
 
       {tab === "orders" && (
-        <OrdersTab orders={orders} loading={loadingOrders} onEstadoChange={handleEstadoChange} />
+        <OrdersTab
+          orders={orders}
+          loading={loadingOrders}
+          onEstadoChange={handleEstadoChange}
+          onConfirm={handleConfirm}
+          onCancel={handleCancel}
+          onExpire={handleExpirar}
+          onRefresh={loadOrders}
+        />
       )}
 
       {tab === "venta" && <CajaVenta toast={toast} />}
@@ -1182,7 +1419,7 @@ export default function AdminDashboard() {
       {showForm && (
         <ProductForm
           product={editingProduct}
-          onSave={() => { setShowForm(false); setRefreshKey((k) => k + 1) }}
+          onSave={handleSaveProduct}
           onClose={() => { setShowForm(false); setEditingProduct(null) }}
         />
       )}
