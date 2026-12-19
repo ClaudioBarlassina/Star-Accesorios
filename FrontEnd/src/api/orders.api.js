@@ -12,9 +12,6 @@ export const confirmarPedido = (id) => api.patch(`/${id}/confirm`);
 export const cancelarPedido = (id) => api.patch(`/${id}/cancel`);
 export const expirarPedidos = () => api.post("/expire");
 
-// usuario (legacy)
-export const getMisPedidos = () => api.get("/mis-pedidos");
-
 // compat
 export const updatePedidoEstado = (id, estado) => {
   if (estado === "confirmado") return confirmarPedido(id);

@@ -7,7 +7,7 @@ import { IconBag, IconFilter, IconGrid, IconSearch } from './Icons.jsx'
 const Item = ({ label, icon, active, badge, onClick }) => (
   <button
     onClick={onClick}
-    className={`relative flex h-[60px] flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold tracking-wide transition active:scale-95 ${active ? 'text-rose' : 'text-zinc-500'}`}
+    className={`bottom-nav-item relative flex h-[60px] flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold tracking-wide transition duration-200 active:scale-90 ${active ? 'bottom-nav-active text-rose' : 'text-zinc-500'}`}
   >
     <span className="relative">
       {icon}

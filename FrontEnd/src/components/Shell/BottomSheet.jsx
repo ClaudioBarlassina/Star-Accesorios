@@ -18,8 +18,8 @@ export default function BottomSheet({ open, onClose, title, subtitle, titleClass
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={title}>
-      <button className="absolute inset-0 bg-carbon/40 backdrop-blur-[2px]" aria-label="Cerrar" onClick={onClose} />
-      <div className="relative flex max-h-[88vh] w-full flex-col overflow-hidden rounded-t-[28px] bg-marfil shadow-[0_-8px_40px_rgba(24,24,27,0.12)] sm:max-w-lg sm:rounded-[24px]">
+      <button className="bottom-sheet-backdrop absolute inset-0 bg-carbon/40 backdrop-blur-[2px]" aria-label="Cerrar" onClick={onClose} />
+      <div className="bottom-sheet-enter relative flex max-h-[88vh] w-full flex-col overflow-hidden rounded-t-[28px] bg-marfil shadow-[0_-8px_40px_rgba(24,24,27,0.12)] sm:max-w-lg sm:rounded-[24px]">
         <div className="shrink-0 border-b border-linea bg-marfil px-5 pb-3 pt-3">
           <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-linea sm:hidden" />
           <div className="flex items-start justify-between gap-3">

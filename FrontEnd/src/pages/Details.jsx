@@ -1,21 +1,12 @@
 ﻿import { getProductById } from "../api/products.api"
 import { useEffect, useState } from "react"
-import { useParams, useNavigate } from "react-router-dom"
-import useStore from "../store/useStore"
-import LayoutShop from "../components/layoudShopLogM/LayoutShop"
-import Details from "../components/Details3/ProductDetails.jsx"
+import { useParams } from "react-router-dom"
+import ShopShell from "../components/Shell/ShopShell.jsx"
+import ProductDetail from "../components/Shop/ProductDetail.jsx"
 
 export default function ProductDetails() {
-  const [cartOpen, setCartOpen] = useState(false)
   const [product, setProduct] = useState(null)
   const [loading, setLoading] = useState(true)
-
-  const carrito = useStore((s) => s.Carrito)
-  const incr = useStore((s) => s.addAumentar)
-  const decr = useStore((s) => s.addDisminuir)
-  const remov = useStore((s) => s.addEliminar)
-
-  const navigate = useNavigate()
   const { id } = useParams()
 
   useEffect(() => {
@@ -32,35 +23,25 @@ export default function ProductDetails() {
     return () => { mounted = false }
   }, [id])
 
-  const layoutProps = {
-    prod: carrito,
-    incr,
-    decr,
-    remov,
-    cartOpen,
-    setCartOpen,
-    EnlaseFinalizar: () => navigate("/order"),
-  }
-
   if (loading) {
     return (
-      <LayoutShop {...layoutProps}>
+      <ShopShell>
         <div style={{ padding: "120px 20px", textAlign: "center", fontFamily: "var(--body)" }}>Cargando producto...</div>
-      </LayoutShop>
+      </ShopShell>
     )
   }
 
   if (!product) {
     return (
-      <LayoutShop {...layoutProps}>
+      <ShopShell>
         <div style={{ padding: "120px 20px", textAlign: "center", fontFamily: "var(--body)" }}>Producto no encontrado</div>
-      </LayoutShop>
+      </ShopShell>
     )
   }
 
   return (
-    <LayoutShop {...layoutProps}>
-      <Details product={product} />
-    </LayoutShop>
+    <ShopShell>
+      <ProductDetail producto={product} />
+    </ShopShell>
   )
 }

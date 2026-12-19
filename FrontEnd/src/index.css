@@ -51,6 +51,63 @@ button {
   font-family: inherit;
 }
 
+.bottom-nav-item {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.bottom-nav-item > span:first-child,
+.bottom-nav-item::after {
+  transition: transform 180ms ease, color 180ms ease, background 180ms ease;
+}
+
+.bottom-nav-item:active > span:first-child {
+  transform: scale(0.82) translateY(1px);
+}
+
+.bottom-nav-active::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  width: 18px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--gold-dark);
+  animation: navIndicator 220ms ease-out;
+}
+
+.bottom-sheet-enter {
+  animation: sheetEnter 280ms cubic-bezier(.22, .84, .35, 1);
+}
+
+.bottom-sheet-backdrop {
+  animation: fadeIn 180ms ease-out;
+}
+
+@keyframes sheetEnter {
+  from { transform: translateY(100%); opacity: 0.6; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes navIndicator {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bottom-nav-item,
+  .bottom-nav-item *,
+  .bottom-sheet-enter,
+  .bottom-sheet-backdrop {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 .carousel {
   margin-top: 100px;
 }

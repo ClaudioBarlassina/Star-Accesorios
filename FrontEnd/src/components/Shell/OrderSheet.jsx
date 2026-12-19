@@ -6,7 +6,7 @@ import { abrirWhatsApp, construirPreview, formatearARS, totalPedido } from '../.
 import BottomSheet from './BottomSheet.jsx'
 import { IconArrowUpRight, IconMinus, IconPlus, IconSparkle } from './Icons.jsx'
 
- const PAGOS = ['Transferencia', 'Efectivo', 'A coordinar']
+const PAGOS = ['Efectivo', 'A coordinar']
 
 const Toggle = ({ opciones, value, onChange }) => (
   <div className="flex gap-1 rounded-xl border border-linea bg-white p-1">
@@ -50,7 +50,6 @@ export default function OrderSheet() {
   const quitar = useStore((s) => s.quitarDelPedido)
 
   const items = (directo?.length ? directo : carrito) || []
-  const [nombre, setNombre] = useState('')
   const [entrega, setEntrega] = useState('Retiro en punto')
   const [localidad, setLocalidad] = useState('')
   const [pago, setPago] = useState('A coordinar')
@@ -58,14 +57,14 @@ export default function OrderSheet() {
 
   const total = useMemo(() => totalPedido(items), [items])
   const preview = useMemo(
-    () => construirPreview({ items, nombre, entrega, localidad, pago, codigo: enviado?.codigo || '#PED-XXX' }),
-    [items, nombre, entrega, localidad, pago, enviado],
+    () => construirPreview({ items, entrega, localidad, pago, codigo: enviado?.codigo || '#PED-XXX' }),
+    [items, entrega, localidad, pago, enviado],
   )
 
   const enviar = async () => {
-    if (!items.length || !nombre.trim() || loading) return
+    if (!items.length || loading) return
     const resultado = await crearPedidoWhatsApp({
-      cliente: { nombre: nombre.trim(), localidad: localidad.trim() },
+      cliente: { localidad: localidad.trim() },
       entrega,
       pago,
     })
@@ -101,12 +100,12 @@ export default function OrderSheet() {
         </div>
         <button
           onClick={enviar}
-          disabled={loading || !nombre.trim()}
+          disabled={loading}
           className="flex w-full items-center justify-center gap-2 rounded-xl bg-whatsapp py-3.5 text-sm font-bold text-white transition hover:bg-whatsapp-dark disabled:cursor-not-allowed disabled:opacity-50"
         >
           {loading ? 'Reservando...' : 'Reservar y enviar por WhatsApp'} {!loading && <IconArrowUpRight size={17} />}
         </button>
-        <p className="mt-2 text-center text-[10px] text-zinc-400">Tu nombre y las opciones viajan en el mensaje y en el panel de administración.</p>
+        <p className="mt-2 text-center text-[10px] text-zinc-400">Las opciones viajan en el mensaje y en el panel de administración.</p>
       </div>
     )
   ) : null
@@ -149,16 +148,6 @@ export default function OrderSheet() {
           </div>
 
           <div className="mt-6 space-y-4">
-            <div>
-              <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-widest text-zinc-400">Tu nombre</label>
-              <input
-                value={nombre}
-                onChange={(e) => { setNombre(e.target.value); setEnviado(null) }}
-                placeholder=""
-                className="w-full rounded-xl border border-linea bg-white px-4 py-3 text-sm text-carbon outline-none transition focus:border-champagne"
-              />
-            </div>
-
             <div>
               <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-widest text-zinc-400">Entrega</label>
               <Toggle opciones={['Retiro en punto', 'Envío a domicilio']} value={entrega} onChange={(v) => { setEntrega(v); setEnviado(null) }} />
