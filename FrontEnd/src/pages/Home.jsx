@@ -5,6 +5,7 @@ import { useShopUI } from '../context/ShopUIContext.jsx'
 import ShopShell from '../components/Shell/ShopShell.jsx'
 import CategoryRail from '../components/Shop/CategoryRail.jsx'
 import ProductCard from '../components/Shop/ProductCard.jsx'
+import Carousel from '../components/CarouselBigSwiper/Carousel.jsx'
 
 const POR_PAGINA = 12
 
@@ -25,17 +26,14 @@ const coincideMaterial = (p, material) => {
 function Hero() {
   const { resetFilters } = useShopUI()
   return (
-    <section className="relative mt-6 overflow-hidden rounded-[24px] bg-gradient-to-br from-blush via-[#fbf5f1] to-white px-6 py-10 sm:px-12 sm:py-14">
-      <div className="absolute -right-8 -top-10 font-display text-[180px] leading-none text-white/70 select-none">✦</div>
-      <div className="relative max-w-md">
-        <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.3em] text-champagne">Nueva colección</p>
-        <h1 className="font-display text-3xl leading-[1.1] text-carbon sm:text-5xl">Acero quirúrgico,<br /><em className="text-rose">brillo que dura.</em></h1>
-        <p className="mt-4 max-w-sm text-xs leading-relaxed text-zinc-500 sm:text-sm">
-          Piezas pensadas para todos los días. Elegí tus variantes y coordiná tu pedido directamente por WhatsApp.
-        </p>
+    <section className="relative mt-4 overflow-hidden rounded-[20px] bg-blush sm:mt-6 sm:rounded-[24px]">
+      <Carousel height="clamp(240px, 48vh, 430px)" showNavigation={false} showPagination={false} />
+      <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-carbon/75 via-carbon/25 to-transparent px-5 pb-5 pt-16 text-center text-white sm:px-10 sm:pb-7">
+        <p className="mb-1 text-[9px] font-bold uppercase tracking-[0.28em] text-white/80 sm:text-[11px]">Nueva colección</p>
+        <h1 className="font-display text-2xl leading-tight sm:text-4xl">Acero quirúrgico · Brillo que dura</h1>
         <button
           onClick={() => { resetFilters(); document.getElementById('catalogo')?.scrollIntoView({ behavior: 'smooth' }) }}
-          className="mt-6 rounded-full bg-carbon px-6 py-3 text-xs font-bold text-white transition hover:bg-zinc-700"
+          className="mt-3 rounded-full border border-white/80 bg-white px-5 py-2 text-[11px] font-bold text-carbon transition hover:bg-carbon hover:text-white sm:px-6 sm:text-xs"
         >
           Descubrir la colección
         </button>

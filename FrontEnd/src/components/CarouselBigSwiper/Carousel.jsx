@@ -10,7 +10,12 @@ import { getCarousel } from "../../api/carousel.api";
 const imageModules = import.meta.glob('./img/*.{jpg,jpeg,png,webp,avif}', { eager: true })
 const defaultImages = Object.values(imageModules).map(mod => mod.default)
 
-export default function Carousel({ images: imagesProp }) {
+export default function Carousel({
+  images: imagesProp,
+  height = '60vh',
+  showNavigation = true,
+  showPagination = true,
+}) {
   const [remoteImages, setRemoteImages] = useState(null)
 
   useEffect(() => {
@@ -32,12 +37,12 @@ export default function Carousel({ images: imagesProp }) {
   return (
     <Swiper
       modules={[Navigation, Pagination, Autoplay]}
-      navigation
-      pagination={{ clickable: true }}
+      navigation={showNavigation}
+      pagination={showPagination ? { clickable: true } : false}
       autoplay={{ delay: 3000 }}
       speed={1000}
       loop={true}
-      style={{ height: "60vh" }}
+      style={{ height }}
     >
       {images?.map((img, index) => (
         <SwiperSlide key={index} className={styles.slide}>

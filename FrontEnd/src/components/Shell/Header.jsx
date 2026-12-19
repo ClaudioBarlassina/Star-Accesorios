@@ -14,8 +14,8 @@ export default function Header() {
           className="absolute left-1/2 flex -translate-x-1/2 items-baseline text-carbon"
           aria-label="Star Accesorios - Inicio"
         >
-          <span className="font-display text-[27px] font-bold leading-none tracking-tight sm:text-[30px]">Star</span>
-          <span className="-mt-1 ml-1 text-[13px] font-normal text-champagne">✦</span>
+          <span className="font-display text-[32px] font-bold leading-none tracking-tight sm:text-[36px]">Star</span>
+          <span className="-mt-1 ml-1 text-[15px] font-normal text-champagne sm:text-[17px]">✦</span>
         </button>
 
         <div className="flex items-center gap-0.5">

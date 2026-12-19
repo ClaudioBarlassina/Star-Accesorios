@@ -15,8 +15,6 @@
   }
 
   .slideImg {
-    object-fit: contain;
-    transform: scale(2);
-    /* object-position: center; o ajustás según imagen */
+    object-fit: cover;
   }
 }
