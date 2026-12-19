@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { IconX } from './Icons.jsx'
 
-export default function BottomSheet({ open, onClose, title, subtitle, children, footer }) {
+export default function BottomSheet({ open, onClose, title, subtitle, titleClassName = '', children, footer }) {
   useEffect(() => {
     if (!open) return
     const onKey = (e) => { if (e.key === 'Escape') onClose?.() }
@@ -24,7 +24,7 @@ export default function BottomSheet({ open, onClose, title, subtitle, children, 
           <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-linea sm:hidden" />
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h2 className="font-display text-xl font-bold text-carbon">{title}</h2>
+              <h2 className={titleClassName || 'font-display text-xl font-bold text-carbon'}>{title}</h2>
               {subtitle && <p className="mt-0.5 text-xs text-zinc-500">{subtitle}</p>}
             </div>
             <button onClick={onClose} aria-label="Cerrar" className="rounded-full border border-linea bg-white p-2 text-carbon transition hover:bg-blush">

@@ -16,7 +16,8 @@ const coincideMaterial = (p, material) => {
   if (!material) return true
   const texto = textoProducto(p)
   if (material.startsWith('Acero Quirúrgico')) return /quir[uú]rg|plata|platead/.test(texto)
-  if (material === 'Dorado') return /dorad|gold/.test(texto)
+  if (material === 'Acero Dorado') return /dorad|gold/.test(texto)
+  if (material === 'Acero Plateado') return /plata|platead|silver/.test(texto)
   if (material === 'Plateado') return /plata|platead|silver/.test(texto)
   return true
 }

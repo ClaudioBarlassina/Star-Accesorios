@@ -1,94 +1,113 @@
-import { CATEGORIAS, SUBCATEGORIAS, getSubcategoriasDe } from '../../config/categories.js'
 import { useShopUI } from '../../context/ShopUIContext.jsx'
 import { formatearARS } from '../../utils/pedido.js'
 import BottomSheet from './BottomSheet.jsx'
+import { IconSearch, IconX } from './Icons.jsx'
 
-const MATERIALES = ['Acero Quirúrgico 316L', 'Dorado', 'Plateado']
-const MAX_PRECIO = 200000
+const MATERIALES = ['Acero Quirúrgico', 'Acero Dorado', 'Acero Plateado']
+const MIN_PRECIO = 1000
+const MAX_PRECIO = 12000
+const CHIPS_RAPIDOS = ['Todos', 'Colgantes', 'Aros', 'Pulseras', 'Anillos']
 
 const Chip = ({ activo, children, ...props }) => (
   <button
     {...props}
-    className={`rounded-full border px-3.5 py-2 text-xs font-semibold transition ${activo ? 'border-carbon bg-carbon text-white' : 'border-linea bg-white text-zinc-600 hover:border-champagne hover:bg-blush'}`}
+    className={`rounded-full border px-3 py-1.5 text-[11px] font-semibold transition ${activo ? 'border-carbon bg-carbon text-white' : 'border-linea bg-white text-zinc-600 hover:border-champagne hover:bg-blush'}`}
   >
     {children}
   </button>
 )
 
 export default function FilterSheet() {
-  const { sheet, setSheet, filters, setFilters, resetFilters } = useShopUI()
-  const subcategorias = filters.category ? getSubcategoriasDe(filters.category) : SUBCATEGORIAS
+  const { sheet, setSheet, filters, setFilters, search, setSearch } = useShopUI()
 
   return (
     <BottomSheet
       open={sheet === 'filters'}
       onClose={() => setSheet(null)}
-      title="Filtros"
-      subtitle="Ajustá el catálogo a lo que buscás"
+      title="Filtros & Búsqueda"
+      titleClassName="text-sm font-bold uppercase tracking-wide text-carbon"
       footer={
-        <div className="flex gap-3">
-          <button onClick={resetFilters} className="flex-1 rounded-xl border border-linea bg-white py-3 text-sm font-semibold text-carbon transition hover:bg-blush">Limpiar</button>
-          <button onClick={() => setSheet(null)} className="flex-[2] rounded-xl bg-carbon py-3 text-sm font-semibold text-white transition hover:bg-zinc-700">Ver resultados</button>
-        </div>
+        <button
+          onClick={() => setSheet(null)}
+          className="w-full rounded-lg bg-whatsapp py-3 text-sm font-bold text-white transition hover:bg-whatsapp-dark"
+        >
+          Aplicar filtros
+        </button>
       }
     >
-      <section>
-        <h3 className="mb-2 text-[11px] font-bold uppercase tracking-widest text-zinc-400">Categoría</h3>
-        <div className="flex flex-wrap gap-2">
-          <Chip activo={!filters.category} onClick={() => setFilters({ category: '', subcategory: '' })}>Todas</Chip>
-          {CATEGORIAS.map((c) => (
-            <Chip key={c} activo={filters.category === c} onClick={() => setFilters({ category: c, subcategory: '' })}>{c}</Chip>
+      <div className="mb-4 flex items-center rounded-lg border border-linea bg-white px-3 py-2.5 focus-within:border-champagne">
+        <IconSearch size={17} className="mr-2 shrink-0 text-zinc-400" />
+        <input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Buscar aros, collares..."
+          className="min-w-0 flex-1 bg-transparent text-sm text-carbon outline-none placeholder:text-zinc-400"
+        />
+        {search && (
+          <button onClick={() => setSearch('')} aria-label="Borrar búsqueda" className="ml-2 text-zinc-400">
+            <IconX size={15} />
+          </button>
+        )}
+      </div>
+
+      <section className="mb-5">
+        <div className="flex flex-wrap gap-1.5">
+          {CHIPS_RAPIDOS.map((nombre) => (
+            <Chip
+              key={nombre}
+              activo={nombre === 'Todos' ? !filters.subcategory : filters.subcategory === nombre}
+              onClick={() => setFilters({ subcategory: nombre === 'Todos' ? '' : nombre })}
+            >
+              {nombre}
+            </Chip>
           ))}
         </div>
       </section>
 
-      <section className="mt-6">
-        <h3 className="mb-2 text-[11px] font-bold uppercase tracking-widest text-zinc-400">Tipo</h3>
-        <div className="flex flex-wrap gap-2">
-          <Chip activo={!filters.subcategory} onClick={() => setFilters({ subcategory: '' })}>Todos</Chip>
-          {subcategorias.map((s) => (
-            <Chip key={s} activo={filters.subcategory === s} onClick={() => setFilters({ subcategory: s })}>{s}</Chip>
+      <section className="mb-5 border-t border-linea pt-4">
+        <h3 className="mb-2 text-xs font-bold text-carbon">Material</h3>
+        <div className="space-y-2">
+          {MATERIALES.map((material) => (
+            <label key={material} className="flex cursor-pointer items-center gap-2 text-xs text-carbon">
+              <input
+                type="radio"
+                name="material"
+                checked={filters.material === material}
+                onChange={() => setFilters({ material })}
+                className="h-3.5 w-3.5 accent-champagne"
+              />
+              {material}
+            </label>
           ))}
         </div>
       </section>
 
-      <section className="mt-6">
-        <h3 className="mb-2 text-[11px] font-bold uppercase tracking-widest text-zinc-400">Material</h3>
-        <div className="flex flex-wrap gap-2">
-          <Chip activo={!filters.material} onClick={() => setFilters({ material: '' })}>Todos</Chip>
-          {MATERIALES.map((m) => (
-            <Chip key={m} activo={filters.material === m} onClick={() => setFilters({ material: m })}>{m}</Chip>
-          ))}
-        </div>
-      </section>
-
-      <section className="mt-6">
-        <div className="mb-2 flex items-center justify-between">
-          <h3 className="text-[11px] font-bold uppercase tracking-widest text-zinc-400">Precio máximo</h3>
-          <span className="text-sm font-semibold text-carbon">{filters.maxPrice ? formatearARS(filters.maxPrice) : 'Sin límite'}</span>
-        </div>
+      <section className="mb-5 border-t border-linea pt-4">
+        <h3 className="mb-2 text-xs font-bold text-carbon">Rango de Precio</h3>
+        <p className="mb-2 text-[11px] text-zinc-600">
+          {formatearARS(MIN_PRECIO)} - {filters.maxPrice ? formatearARS(filters.maxPrice) : formatearARS(MAX_PRECIO)}
+        </p>
         <input
           type="range"
-          min="0"
+          min={MIN_PRECIO}
           max={MAX_PRECIO}
           step="1000"
           value={filters.maxPrice || MAX_PRECIO}
           onChange={(e) => setFilters({ maxPrice: Number(e.target.value) === MAX_PRECIO ? '' : Number(e.target.value) })}
-          className="w-full accent-rose"
+          className="w-full accent-champagne"
         />
-        <div className="flex justify-between text-[10px] text-zinc-400"><span>$0</span><span>{formatearARS(MAX_PRECIO)}</span></div>
       </section>
 
-      <section className="mt-6 flex items-center justify-between rounded-xl border border-linea bg-white px-4 py-3">
+      <section className="flex items-center justify-between border-t border-linea pt-4">
         <div>
-          <p className="text-sm font-semibold text-carbon">Solo en stock</p>
-          <p className="text-xs text-zinc-500">Ocultá productos agotados</p>
+          <p className="text-xs font-bold text-carbon">Disponibilidad</p>
+          <p className="mt-1 text-[11px] text-zinc-600">Solo en stock (Entrega inmediata)</p>
         </div>
         <button
           role="switch"
           aria-checked={filters.onlyStock}
           onClick={() => setFilters({ onlyStock: !filters.onlyStock })}
-          className={`relative h-6 w-11 rounded-full transition ${filters.onlyStock ? 'bg-whatsapp' : 'bg-zinc-300'}`}
+          className={`relative h-6 w-11 shrink-0 rounded-full transition ${filters.onlyStock ? 'bg-whatsapp' : 'bg-zinc-300'}`}
         >
           <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${filters.onlyStock ? 'left-[22px]' : 'left-0.5'}`} />
         </button>
