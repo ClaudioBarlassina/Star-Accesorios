@@ -8,8 +8,8 @@ import OrderSheet from './OrderSheet.jsx'
 export default function ShopShell({ children }) {
   return (
     <div className="min-h-screen bg-marfil pb-[76px] font-body text-carbon">
-      <AnnouncementBar />
       <Header />
+      <AnnouncementBar />
       <main className="mx-auto max-w-7xl px-4 sm:px-6">{children}</main>
       <BottomNav />
       <SearchSheet />

@@ -8,15 +8,17 @@ export default function Header() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-linea bg-marfil/95 backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:h-16">
-        <button onClick={() => navigate('/')} className="flex items-center gap-2" aria-label="Star Accesorios - Inicio">
-          <span className="text-lg text-champagne">✦</span>
-          <span className="font-display text-[26px] font-bold leading-none tracking-tight text-carbon sm:text-[30px]">Star</span>
+      <div className="relative mx-auto flex h-14 max-w-7xl items-center justify-end px-4 sm:h-16">
+        <button
+          onClick={() => navigate('/')}
+          className="absolute left-1/2 flex -translate-x-1/2 items-baseline text-carbon"
+          aria-label="Star Accesorios - Inicio"
+        >
+          <span className="font-display text-[27px] font-bold leading-none tracking-tight sm:text-[30px]">Star</span>
+          <span className="-mt-1 ml-1 text-[13px] font-normal text-champagne">✦</span>
         </button>
 
-        <p className="hidden font-body text-[10px] uppercase tracking-[0.28em] text-zinc-400 sm:block">Acero quirúrgico · Bijouterie</p>
-
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-0.5">
           <button
             onClick={() => setSheet('search')}
             aria-label="Buscar productos"
@@ -27,7 +29,7 @@ export default function Header() {
           <button
             onClick={() => navigate('/admin')}
             aria-label="Acceso administración"
-            className="rounded-full border border-linea bg-white p-2.5 text-carbon transition hover:border-champagne hover:bg-blush active:scale-95"
+            className="rounded-full p-2.5 text-carbon transition hover:bg-blush active:scale-95"
           >
             <IconUser size={20} />
           </button>

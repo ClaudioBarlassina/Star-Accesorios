@@ -17,8 +17,8 @@ const Svg = ({ size = 22, children, className = '', ...rest }) => (
 )
 
 export const IconSearch = (p) => <Svg {...p}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.4-3.4" /></Svg>
-export const IconGrid = (p) => <Svg {...p}><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></Svg>
-export const IconFilter = (p) => <Svg {...p}><path d="M4 6h16M7 12h10M10 18h4" /></Svg>
+export const IconGrid = (p) => <Svg {...p}><path d="m3 11 9-8 9 8" /><path d="M5.5 9.5V20h13V9.5M9.5 20v-6h5v6" /></Svg>
+export const IconFilter = (p) => <Svg {...p}><path d="M4 7h8M16 7h4M4 17h4M12 17h8M4 12h12M20 12h0" /><circle cx="14" cy="7" r="2" fill="var(--marfil, white)" /><circle cx="10" cy="17" r="2" fill="var(--marfil, white)" /><circle cx="18" cy="12" r="2" fill="var(--marfil, white)" /></Svg>
 export const IconBag = (p) => <Svg {...p}><path d="M5 8h14l-1 12H6L5 8Z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></Svg>
 export const IconUser = (p) => <Svg {...p}><circle cx="12" cy="8" r="3.5" /><path d="M5 20c.7-3.4 3.4-5 7-5s6.3 1.6 7 5" /></Svg>
 export const IconX = (p) => <Svg {...p}><path d="m6 6 12 12M18 6 6 18" /></Svg>
