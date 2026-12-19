@@ -17,9 +17,12 @@ export const totalPedido = (items = []) =>
   items.reduce((acc, item) => acc + (Number(item.precio) || 0) * (Number(item.cantidad) || 0), 0)
 
 // Mismo formato que construirMensajeWhatsApp del backend; el código real lo asigna el servidor.
-export const construirPreview = ({ items = [], entrega = '', localidad = '', pago = '', codigo = '#PED-XXX' }) => {
+export const construirPreview = ({ items = [], nombre = '', entrega = '', localidad = '', pago = '', codigo = '#PED-XXX' }) => {
   const lineas = []
-  lineas.push(`Hola! Quiero confirmar mi pedido ${codigo}`)
+  const nombreLimpio = String(nombre || '').trim()
+  lineas.push(nombreLimpio
+    ? `Hola! Soy ${nombreLimpio}. Quiero confirmar mi pedido ${codigo}`
+    : `Hola! Quiero confirmar mi pedido ${codigo}`)
   lineas.push('')
   lineas.push('Detalle:')
   for (const item of items) {
@@ -28,6 +31,7 @@ export const construirPreview = ({ items = [], entrega = '', localidad = '', pag
   }
   lineas.push('')
   lineas.push(`Total: ${formatearARS(totalPedido(items))}`)
+  if (nombreLimpio) lineas.push(`Nombre: ${nombreLimpio}`)
   const entregaDetalle = [entrega, localidad].filter(Boolean).join(' · ')
   if (entregaDetalle) lineas.push(`Entrega: ${entregaDetalle}`)
   if (pago) lineas.push(`Pago: ${pago}`)

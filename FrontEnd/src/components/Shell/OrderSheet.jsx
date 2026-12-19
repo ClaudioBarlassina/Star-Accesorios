@@ -50,6 +50,7 @@ export default function OrderSheet() {
   const quitar = useStore((s) => s.quitarDelPedido)
 
   const items = (directo?.length ? directo : carrito) || []
+  const [nombre, setNombre] = useState('')
   const [entrega, setEntrega] = useState('Retiro en punto')
   const [localidad, setLocalidad] = useState('')
   const [pago, setPago] = useState('A coordinar')
@@ -57,14 +58,14 @@ export default function OrderSheet() {
 
   const total = useMemo(() => totalPedido(items), [items])
   const preview = useMemo(
-    () => construirPreview({ items, entrega, localidad, pago, codigo: enviado?.codigo || '#PED-XXX' }),
-    [items, entrega, localidad, pago, enviado],
+    () => construirPreview({ items, nombre, entrega, localidad, pago, codigo: enviado?.codigo || '#PED-XXX' }),
+    [items, nombre, entrega, localidad, pago, enviado],
   )
 
   const enviar = async () => {
-    if (!items.length || loading) return
+    if (!items.length || !nombre.trim() || loading) return
     const resultado = await crearPedidoWhatsApp({
-      cliente: { localidad: localidad.trim() },
+      cliente: { nombre: nombre.trim(), localidad: localidad.trim() },
       entrega,
       pago,
     })
@@ -100,7 +101,7 @@ export default function OrderSheet() {
         </div>
         <button
           onClick={enviar}
-          disabled={loading}
+          disabled={loading || !nombre.trim()}
           className="flex w-full items-center justify-center gap-2 rounded-xl bg-whatsapp py-3.5 text-sm font-bold text-white transition hover:bg-whatsapp-dark disabled:cursor-not-allowed disabled:opacity-50"
         >
           {loading ? 'Reservando...' : 'Reservar y enviar por WhatsApp'} {!loading && <IconArrowUpRight size={17} />}
@@ -148,6 +149,13 @@ export default function OrderSheet() {
           </div>
 
           <div className="mt-6 space-y-4">
+            <input
+              value={nombre}
+              onChange={(e) => { setNombre(e.target.value); setEnviado(null) }}
+              placeholder="Ej:Pablo"
+              className="w-full rounded-xl border border-linea bg-white px-4 py-3 text-sm text-carbon outline-none transition focus:border-champagne"
+            />
+
             <div>
               <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-widest text-zinc-400">Entrega</label>
               <Toggle opciones={['Retiro en punto', 'Envío a domicilio']} value={entrega} onChange={(v) => { setEntrega(v); setEnviado(null) }} />
