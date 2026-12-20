@@ -62,9 +62,11 @@ export default function ProductCard({ producto }) {
       <Link
         to={detalleUrl}
         aria-label={`Ver detalle de ${producto.nombre}`}
-        className="relative block aspect-square bg-white p-3"
+        className="relative block overflow-hidden"
       >
-        <img src={imagen} alt={producto.nombre} className="h-full w-full object-contain mix-blend-multiply" loading="lazy" />
+        <div className="aspect-[3/4] w-full overflow-hidden bg-white p-3 sm:aspect-square">
+          <img src={imagen} alt={producto.nombre} className="h-full w-full object-contain mix-blend-multiply" loading="lazy" />
+        </div>
         {sinStock && (
           <span className="absolute left-3 top-3 rounded-full bg-carbon/85 px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider text-white">Agotado</span>
         )}
@@ -102,9 +104,8 @@ export default function ProductCard({ producto }) {
           {stockLabel(limite)}
         </p>
 
-        <p className="mt-1 font-display text-lg font-bold text-carbon">{formatearARS(producto.precio)}</p>
-
         <div className="mt-auto pt-3">
+          <p className="mb-2 font-display text-lg font-bold leading-none text-carbon">{formatearARS(producto.precio)}</p>
           {enPedido ? (
             <div className="flex items-center justify-between rounded-xl border border-whatsapp/40 bg-[#f0fdf4] px-2 py-1.5">
               <button aria-label="Restar" onClick={() => cantidadEnPedido <= 1 ? quitar(idLinea) : cambiarCantidad(idLinea, -1)} className="rounded-lg p-1.5 text-carbon hover:bg-white"><IconMinus size={15} /></button>

@@ -81,7 +81,7 @@ export default function Home() {
         </div>
 
         {error && <p className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{productos.length ? `Mostrando el catálogo guardado. ${error}` : error}</p>}
-        {cargando && <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-3 xl:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="aspect-[3/4] animate-pulse rounded-2xl bg-white" />)}</div>}
+        {cargando && <div className="grid grid-cols-2 items-stretch gap-3 sm:grid-cols-3 xl:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="aspect-[3/4] animate-pulse rounded-2xl bg-white" />)}</div>}
         {!cargando && actualizando && (
           <p className="mb-3 flex items-center gap-2 text-[11px] text-zinc-500">
             <span className="h-2 w-2 animate-pulse rounded-full bg-champagne" /> Actualizando catálogo…
@@ -97,7 +97,7 @@ export default function Home() {
               </div>
             ) : (
               <>
-                <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-3 xl:grid-cols-4">
+                <div className="grid grid-cols-2 items-stretch gap-3 sm:grid-cols-3 xl:grid-cols-4">
                   {filtrados.slice(0, visibles).map((p) => <ProductCard key={p._id} producto={p} />)}
                 </div>
                 {visibles < filtrados.length && (
