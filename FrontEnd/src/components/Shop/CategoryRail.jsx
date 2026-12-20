@@ -1,11 +1,13 @@
 import { useShopUI } from '../../context/ShopUIContext.jsx'
-import { IconBracelet, IconCosmetic, IconEarring, IconPendant, IconRing, IconSparkle } from '../Shell/Icons.jsx'
+import { IconBracelet, IconCosmetic, IconEarring, IconHair, IconPendant, IconRing, IconSparkle } from '../Shell/Icons.jsx'
 
 const CATEGORIAS = [
   { label: 'Anillos', icon: IconRing, sub: 'Anillos' },
   { label: 'Aros', icon: IconEarring, sub: 'Aros' },
   { label: 'Pulseras', icon: IconBracelet, sub: 'Pulseras' },
   { label: 'Colgantes', icon: IconPendant, sub: 'Colgantes' },
+  { label: 'Brazaletes', icon: IconBracelet, sub: 'Brazalete' },
+  { label: 'Cabello', icon: IconHair, sub: 'Cabello' },
   { label: 'Cosmética', icon: IconCosmetic, category: 'Cosmeticos' },
   { label: 'Novedades', icon: IconSparkle, reset: true },
 ]

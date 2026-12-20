@@ -33,3 +33,4 @@ export const IconBracelet = (p) => <Svg {...p}><ellipse cx="12" cy="12" rx="8" r
 export const IconPendant = (p) => <Svg {...p}><path d="M9 3h6M10 3l2 5 2-5" /><path d="M12 8v3" /><path d="m12 20 4-5a4.6 4.6 0 1 0-8 0l4 5Z" /></Svg>
 export const IconSparkle = (p) => <Svg {...p}><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z" /><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z" /></Svg>
 export const IconCosmetic = (p) => <Svg {...p}><rect x="7" y="9" width="10" height="12" rx="2" /><path d="M10 9V6a2 2 0 0 1 4 0v3M9 13h6" /></Svg>
+export const IconHair = (p) => <Svg {...p}><path d="M4 13a8 8 0 0 1 16 0" /><path d="M6.5 13a5.5 5.5 0 0 1 11 0" /><path d="M4 13v3.5A3.5 3.5 0 0 0 7.5 20h9a3.5 3.5 0 0 0 3.5-3.5V13" /><path d="M9.5 7.5c.8-.8 1.7-1.2 2.5-1.2" /></Svg>
