@@ -6,7 +6,7 @@ import { IconSearch, IconX } from './Icons.jsx'
 const MATERIALES = ['Acero Quirúrgico', 'Acero Dorado', 'Acero Plateado']
 const MIN_PRECIO = 1000
 const MAX_PRECIO = 12000
-const CHIPS_RAPIDOS = ['Todos', 'Colgantes', 'Aros', 'Pulseras', 'Anillos']
+const CHIPS_RAPIDOS = ['Todos', 'Colgantes', 'Aros', 'Pulseras', 'Anillos', 'Brazalete', 'Cabello']
 
 const Chip = ({ activo, children, ...props }) => (
   <button
