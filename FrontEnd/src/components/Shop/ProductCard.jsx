@@ -92,14 +92,14 @@ export default function ProductCard({ producto, deshabilitado = false }) {
               disabled={agotada || deshabilitado}
               onClick={() => elegirVariante(v)}
               title={deshabilitado ? 'Actualizando catálogo…' : stockLabel(v.stock)}
-              className={`max-w-[60px] truncate rounded-full border px-2.5 py-1 text-[10px] font-semibold transition sm:max-w-[110px] ${agotada ? 'cursor-not-allowed border-linea bg-zinc-50 text-zinc-300 line-through' : seleccion === nombre ? 'border-rose bg-blush text-rose' : 'border-linea bg-white text-zinc-600 hover:border-champagne'}`}
+              className={`max-w-[60px] truncate rounded-full border px-2.5 py-0.5 text-[10px] font-semibold transition sm:max-w-[110px] ${agotada ? 'cursor-not-allowed border-linea bg-zinc-50 text-zinc-300 line-through' : seleccion === nombre ? 'border-rose bg-blush text-rose' : 'border-linea bg-white text-zinc-600 hover:border-champagne'}`}
             >
               {nombre}
             </button>
           )
         })}
         {restantes > 0 && (
-          <span className="max-w-[60px] truncate rounded-full border border-linea bg-zinc-50 px-2.5 py-1 text-[10px] font-semibold text-zinc-500 sm:max-w-[110px]" title={`${restantes} variantes más`}>
+          <span className="max-w-[60px] truncate rounded-full border border-linea bg-zinc-50 px-2.5 py-0.5 text-[10px] font-semibold text-zinc-500 sm:max-w-[110px]" title={`${restantes} variantes más`}>
             +{restantes}
           </span>
         )}
@@ -130,27 +130,27 @@ export default function ProductCard({ producto, deshabilitado = false }) {
       </Link>
 
       <div className="flex flex-1 flex-col p-3 pt-0">
-        <Link to={detalleUrl} className="line-clamp-2 min-h-[36px] text-[13px] font-semibold leading-tight text-carbon transition hover:text-rose">
+        <Link to={detalleUrl} className="line-clamp-2 min-h-[32px] text-[13px] font-semibold leading-tight text-carbon transition hover:text-rose">
           {producto.nombre}
         </Link>
-        <Link to={detalleUrl} className="mt-1 hidden self-start text-[10px] font-semibold text-rose transition hover:text-champagne sm:block">
+        <Link to={detalleUrl} className="mt-0.5 hidden self-start text-[10px] font-semibold text-rose transition hover:text-champagne sm:block">
           Ver detalle →
         </Link>
 
         {variantes.length > 0 ? (
           <>
-            <div className="mt-2 h-[26px] overflow-hidden sm:hidden">{chipsVariantes(2)}</div>
-            <div className="mt-2 hidden h-[56px] overflow-hidden sm:block">{chipsVariantes(8)}</div>
+            <div className="mt-1 h-[20px] overflow-hidden sm:hidden">{chipsVariantes(2)}</div>
+            <div className="mt-1 hidden h-[44px] overflow-hidden sm:block">{chipsVariantes(8)}</div>
           </>
         ) : (
-          <div className="mt-2 h-[26px] sm:h-[56px]" aria-hidden="true" />
+          <div className="mt-1 h-[20px] sm:h-[44px]" aria-hidden="true" />
         )}
 
-        <p className={`mt-2 h-[14px] text-[10px] font-medium leading-[14px] ${sinStock ? 'text-zinc-400' : Number(limite) <= 3 ? 'text-rose' : 'text-zinc-500'}`}>
+        <p className={`mt-1 h-[14px] text-[10px] font-medium leading-[14px] ${sinStock ? 'text-zinc-400' : Number(limite) <= 3 ? 'text-rose' : 'text-zinc-500'}`}>
           {stockLabel(limite)}
         </p>
 
-        <p className="mt-1 font-display text-lg font-bold leading-7 text-carbon">{formatearARS(producto.precio)}</p>
+        <p className="mt-0.5 font-display text-lg font-bold leading-7 text-carbon">{formatearARS(producto.precio)}</p>
 
         <div className="mt-auto pt-3">
           {enPedido ? (
