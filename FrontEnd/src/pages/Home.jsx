@@ -1,6 +1,6 @@
 ﻿import { useEffect, useMemo, useState } from 'react'
-import { getProducts } from '../api/products.api'
 import useStore, { stockEfectivo } from '../store/useStore'
+import { useCatalogo } from '../hooks/useCatalogo.js'
 import { useShopUI } from '../context/ShopUIContext.jsx'
 import ShopShell from '../components/Shell/ShopShell.jsx'
 import CategoryRail from '../components/Shop/CategoryRail.jsx'
@@ -44,26 +44,12 @@ export default function Home() {
   const { search, filters } = useShopUI()
   const productosVersion = useStore((s) => s.productosVersion)
   const sincronizarStock = useStore((s) => s.sincronizarStock)
-  const [productos, setProductos] = useState([])
-  const [cargando, setCargando] = useState(true)
-  const [error, setError] = useState('')
+  const { productos, cargando, actualizando, frescos, error } = useCatalogo({ version: productosVersion })
   const [visibles, setVisibles] = useState(POR_PAGINA)
 
   useEffect(() => {
-    let activo = true
-    setCargando(true)
-    getProducts({ limit: 100000 })
-      .then((res) => {
-        if (!activo) return
-        const lista = res.data?.products || res.data || []
-        setProductos(lista)
-        sincronizarStock(lista)
-        setError('')
-      })
-      .catch(() => activo && setError('No pudimos cargar el catálogo. Intentá nuevamente en unos minutos.'))
-      .finally(() => activo && setCargando(false))
-    return () => { activo = false }
-  }, [productosVersion, sincronizarStock])
+    if (frescos && productos.length) sincronizarStock(productos)
+  }, [frescos, productos, sincronizarStock])
 
   useEffect(() => { setVisibles(POR_PAGINA) }, [search, filters])
 
@@ -94,10 +80,15 @@ export default function Home() {
           <span className="text-[11px] text-zinc-500">{filtrados.length} {filtrados.length === 1 ? 'pieza' : 'piezas'}</span>
         </div>
 
-        {error && <p className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>}
-        {cargando && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="aspect-[3/4] animate-pulse rounded-2xl bg-white" />)}</div>}
+        {error && <p className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{productos.length ? `Mostrando el catálogo guardado. ${error}` : error}</p>}
+        {cargando && <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-3 xl:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="aspect-[3/4] animate-pulse rounded-2xl bg-white" />)}</div>}
+        {!cargando && actualizando && (
+          <p className="mb-3 flex items-center gap-2 text-[11px] text-zinc-500">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-champagne" /> Actualizando catálogo…
+          </p>
+        )}
 
-        {!cargando && !error && (
+        {!cargando && (
           <>
             {filtrados.length === 0 ? (
               <div className="rounded-2xl border border-linea bg-white py-16 text-center">
@@ -106,8 +97,8 @@ export default function Home() {
               </div>
             ) : (
               <>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-                  {filtrados.slice(0, visibles).map((p) => <ProductCard key={p._id} producto={p} />)}
+                <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-3 xl:grid-cols-4">
+                  {filtrados.slice(0, visibles).map((p) => <ProductCard key={p._id} producto={p} deshabilitado={!frescos} />)}
                 </div>
                 {visibles < filtrados.length && (
                   <div className="mt-8 flex justify-center">

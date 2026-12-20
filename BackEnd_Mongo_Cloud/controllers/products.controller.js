@@ -31,6 +31,9 @@ const resolverVariantes = (raw, uploadedImages = []) => {
 export const getProducts = async (req, res) => {
   try {
     const products = await service.getAllProducts(req.query);
+    if (!req.headers.authorization) {
+      res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=86400");
+    }
     res.json(products);
   } catch (error) {
     res.status(500).json({ error: error.message });

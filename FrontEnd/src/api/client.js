@@ -26,7 +26,7 @@ export const createClient = (path) => {
 
     // Priorizar sesión Firebase (admin Google). Fallback: token por contraseña.
     const user = auth.currentUser;
-    if (user) {
+    if (user && isAdminApi) {
       const token = await user.getIdToken();
       config.headers.Authorization = `Bearer ${token}`;
       return config;

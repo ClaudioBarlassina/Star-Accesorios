@@ -4,6 +4,7 @@ import { uploadImage, deleteImage, buildWebUrl } from "../services/cloudinary.se
 export const getCarousel = async (req, res) => {
   try {
     const carousel = await service.getCarousel();
+    res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=86400");
     res.json(carousel.imagenes);
   } catch (error) {
     console.error("❌ Error obteniendo carrusel:", error.message);

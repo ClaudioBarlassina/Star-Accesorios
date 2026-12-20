@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { getProducts } from '../../api/products.api'
+import { useCatalogo } from '../../hooks/useCatalogo.js'
 import { useShopUI } from '../../context/ShopUIContext.jsx'
 import { formatearARS } from '../../utils/pedido.js'
 import BottomSheet from './BottomSheet.jsx'
@@ -9,14 +9,7 @@ import { IconSearch } from './Icons.jsx'
 export default function SearchSheet() {
   const navigate = useNavigate()
   const { sheet, setSheet, search, setSearch } = useShopUI()
-  const [productos, setProductos] = useState([])
-
-  useEffect(() => {
-    if (sheet !== 'search' || productos.length) return
-    getProducts({ limit: 100000 })
-      .then((res) => setProductos(res.data?.products || res.data || []))
-      .catch(() => setProductos([]))
-  }, [sheet, productos.length])
+  const { productos } = useCatalogo({ enabled: sheet === 'search' })
 
   const resultados = useMemo(() => {
     const q = search.trim().toLowerCase()
