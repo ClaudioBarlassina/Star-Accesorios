@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import useStore, { getCarritoId, stockEfectivo } from '../../store/useStore'
 import { useShopUI } from '../../context/ShopUIContext.jsx'
 import { formatearARS, stockLabel } from '../../utils/pedido.js'
@@ -54,18 +55,28 @@ export default function ProductCard({ producto }) {
   }
 
   const imagen = producto.images?.[0]?.url || variantes.find((v) => nombreVariante(v) === seleccion)?.imageUrl
+  const detalleUrl = `/product/${producto._id}`
 
   return (
     <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-linea-calida bg-white transition hover:border-champagne hover:shadow-[0_8px_24px_rgba(24,24,27,0.06)]">
-      <div className="relative aspect-square bg-white p-3">
+      <Link
+        to={detalleUrl}
+        aria-label={`Ver detalle de ${producto.nombre}`}
+        className="relative block aspect-square bg-white p-3"
+      >
         <img src={imagen} alt={producto.nombre} className="h-full w-full object-contain mix-blend-multiply" loading="lazy" />
         {sinStock && (
           <span className="absolute left-3 top-3 rounded-full bg-carbon/85 px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider text-white">Agotado</span>
         )}
-      </div>
+      </Link>
 
       <div className="flex flex-1 flex-col p-3 pt-0">
-        <h3 className="line-clamp-2 min-h-[36px] text-[13px] font-semibold leading-tight text-carbon">{producto.nombre}</h3>
+        <Link to={detalleUrl} className="line-clamp-2 min-h-[36px] text-[13px] font-semibold leading-tight text-carbon transition hover:text-rose">
+          {producto.nombre}
+        </Link>
+        <Link to={detalleUrl} className="mt-1 self-start text-[10px] font-semibold text-rose transition hover:text-champagne">
+          Ver detalle →
+        </Link>
 
         {variantes.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1.5">
