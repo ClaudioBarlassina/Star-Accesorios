@@ -98,7 +98,7 @@ export default function Home() {
             ) : (
               <>
                 <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-3 xl:grid-cols-4">
-                  {filtrados.slice(0, visibles).map((p) => <ProductCard key={p._id} producto={p} deshabilitado={!frescos} />)}
+                  {filtrados.slice(0, visibles).map((p) => <ProductCard key={p._id} producto={p} />)}
                 </div>
                 {visibles < filtrados.length && (
                   <div className="mt-8 flex justify-center">
