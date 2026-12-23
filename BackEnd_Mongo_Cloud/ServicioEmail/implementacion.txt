@@ -1,5 +1,0 @@
-import {
-  enviarPedidoEmails
-} from "./email/pedidoEmail.services.js"
-
-await enviarPedidoEmails(pedido)

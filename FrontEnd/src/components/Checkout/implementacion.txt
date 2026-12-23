@@ -1,4 +1,0 @@
-<Checkout
-      productos={productosMock}
-      onConfirm={"handleConfirm"}
-    />

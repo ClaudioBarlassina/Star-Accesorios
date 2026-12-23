@@ -1,6 +1,0 @@
-email/
-├── email.services.js
-├── pedidoEmail.services.js
-└── template/
-    ├── admin.template.js
-    └── cliente.template.js
