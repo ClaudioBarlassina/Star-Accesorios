@@ -649,7 +649,31 @@ function CarouselTab({ toast }) {
   )
 }
 
-function OrderCard({ order, onEstadoChange, onConfirm, onCancel }) {
+// miniatura del producto dentro del detalle del pedido:
+// 1) imagen guardada en el propio pedido, 2) imagen actual del catálogo, 3) placeholder
+function OrderProductImg({ item, products }) {
+  const [failed, setFailed] = useState(false)
+  const src = useMemo(() => {
+    if (item.image) return item.image
+    const prod = products?.find((x) => x._id === item.productId)
+    return prod?.images?.[0]?.url || ""
+  }, [item, products])
+
+  if (!src || failed) {
+    return <span className={styles.orderProductPlaceholder} aria-hidden="true">✦</span>
+  }
+  return (
+    <img
+      src={src}
+      alt={item.nombre || ""}
+      loading="lazy"
+      className={styles.orderProductImg}
+      onError={() => setFailed(true)}
+    />
+  )
+}
+
+function OrderCard({ order, onEstadoChange, onConfirm, onCancel, products }) {
   const [expanded, setExpanded] = useState(false)
   const [updating, setUpdating] = useState(false)
   const [now, setNow] = useState(() => Date.now())
@@ -728,8 +752,14 @@ function OrderCard({ order, onEstadoChange, onConfirm, onCancel }) {
           <div style={{ marginBottom: "12px" }}>
             <strong style={{ fontFamily: "var(--ui)", fontSize: "13px", color: "var(--text-secondary)" }}>PRODUCTOS</strong>
             {order.productos?.map((p, i) => (
-              <div key={i} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: i < order.productos.length - 1 ? "1px solid var(--border-light)" : "none" }}>
-                <span>{p.nombre}{p.variante && <span style={{ color: "var(--text-secondary)" }}> — {p.variante}</span>} <span style={{ color: "var(--text-muted)" }}>x{p.cantidad}</span></span>
+              <div key={i} className={styles.orderProductRow} style={{ borderBottom: i < order.productos.length - 1 ? "1px solid var(--border-light)" : "none" }}>
+                <OrderProductImg item={p} products={products} />
+                <div className={styles.orderProductInfo}>
+                  <span style={{ display: "block" }}>{p.nombre}</span>
+                  <span style={{ color: "var(--text-secondary)", fontSize: "12px" }}>
+                    {p.variante ? `${p.variante} · ` : ""}x{p.cantidad}
+                  </span>
+                </div>
                 <span style={{ fontWeight: 600 }}>${(p.precio * p.cantidad).toLocaleString()}</span>
               </div>
             ))}
@@ -1029,7 +1059,7 @@ function ProductsTab({ onEdit, onDelete, toast, refreshKey }) {
   )
 }
 
-function OrdersTab({ orders, loading, onEstadoChange, onConfirm, onCancel, onExpire, onRefresh }) {
+function OrdersTab({ orders, loading, onEstadoChange, onConfirm, onCancel, onExpire, onRefresh, products }) {
   const [search, setSearch] = useState("")
   const [estadoFilter, setEstadoFilter] = useState("")
   const [vista, setVista] = useState("todos")
@@ -1090,6 +1120,7 @@ function OrdersTab({ orders, loading, onEstadoChange, onConfirm, onCancel, onExp
             <OrderCard
               key={o._id}
               order={o}
+              products={products}
               onEstadoChange={onEstadoChange}
               onConfirm={onConfirm}
               onCancel={onCancel}
@@ -1264,7 +1295,9 @@ export default function AdminDashboard() {
   }, [puedeCargar, pollOrders])
 
   useEffect(() => {
-    if (!puedeCargar || tab !== "resumen") return
+    if (!puedeCargar) return
+    // el tab de pedidos también necesita los productos (fallback de miniaturas)
+    if (tab !== "resumen" && tab !== "orders") return
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadResumenProducts()
   }, [puedeCargar, tab, loadResumenProducts])
@@ -1467,6 +1500,7 @@ export default function AdminDashboard() {
         <OrdersTab
           orders={orders}
           loading={loadingOrders}
+          products={products}
           onEstadoChange={handleEstadoChange}
           onConfirm={handleConfirm}
           onCancel={handleCancel}
